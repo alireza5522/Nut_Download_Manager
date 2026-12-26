@@ -694,9 +694,9 @@ fn server_override_and_temp_directory() {
     site.check("extra.zip", 0);
 }
 
-// Run explicitly with NUT_TEST_ADAPTERS set to two comma-separated Windows names.
+// Run explicitly with NUT_TEST_ADAPTERS set to two comma-separated adapter names.
 #[test]
-#[ignore = "requires two independent Windows adapters and internet access"]
+#[ignore = "requires two independent network adapters and internet access"]
 fn multi_network_live() {
     use crate::network::{self, Config, Rule};
     let names = std::env::var("NUT_TEST_ADAPTERS").unwrap();

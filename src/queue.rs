@@ -1,6 +1,10 @@
+#[cfg(unix)]
+use crate::unix::next_weekday;
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
+#[cfg(windows)]
 use std::ptr::null;
+#[cfg(windows)]
 use windows_sys::Win32::{
     Foundation::{FILETIME, SYSTEMTIME},
     System::Time::*,
@@ -109,18 +113,22 @@ impl Queue {
     }
 }
 
+#[cfg(windows)]
 fn filetime(n: u64) -> FILETIME {
     FILETIME {
         dwHighDateTime: (n >> 32) as u32,
         dwLowDateTime: n as u32,
     }
 }
+#[cfg(windows)]
 fn ticks(f: FILETIME) -> u64 {
     (f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as u64
 }
+#[cfg(windows)]
 const EPOCH: u64 = 116_444_736_000_000_000;
 
 // Advance in local calendar days so a DST transition preserves the hour the user chose.
+#[cfg(windows)]
 fn next_weekday(event: u64, now: u64, days: &[u16]) -> u64 {
     if days.is_empty() {
         return 0;

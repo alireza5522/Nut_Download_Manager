@@ -6,7 +6,9 @@ struct Work {
     items: Mutex<Option<Vec<Probe>>>,
     wake: Condvar,
 }
+#[cfg(windows)]
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
+#[cfg(windows)]
 use windows::{
     Win32::{
         Graphics::Gdi::*,
@@ -30,6 +32,7 @@ pub struct Session {
     rx: mpsc::Receiver<Value>,
     pending: Arc<Work>,
     workers: usize,
+    #[cfg(windows)]
     icons: Option<mpsc::Sender<String>>,
 }
 struct Probe {
@@ -54,6 +57,7 @@ impl Default for Session {
                 wake: Condvar::new(),
             }),
             workers: 0,
+            #[cfg(windows)]
             icons: None,
         }
     }
@@ -65,6 +69,11 @@ impl Drop for Session {
     }
 }
 impl Session {
+    #[cfg(unix)]
+    pub fn responses(&self) -> Vec<Value> {
+        self.rx.try_iter().take(64).collect()
+    }
+    #[cfg(windows)]
     pub fn flush(&self, view: &ICoreWebView2) {
         let results: Vec<_> = self.rx.try_iter().take(64).collect();
         if !results.is_empty() {
@@ -157,9 +166,7 @@ impl Session {
                         } else {
                             resp.len()
                         };
-                        mime = resp.header(
-                            windows_sys::Win32::Networking::WinHttp::WINHTTP_QUERY_CONTENT_TYPE,
-                        );
+                        mime = resp.header(crate::http::CONTENT_TYPE);
                         if let Some(n) =
                             resp.disposition().and_then(|s| model::from_disposition(&s))
                         {
@@ -193,6 +200,7 @@ impl Session {
             });
         }
     }
+    #[cfg(windows)]
     pub fn icons(&mut self, q: &Value) {
         let sender = self.icons.get_or_insert_with(|| {
             let (send, recv) = mpsc::channel::<String>();
@@ -221,6 +229,7 @@ impl Session {
         }
     }
 }
+#[cfg(windows)]
 fn icon(ext: &str, big: bool) -> Option<Vec<u8>> {
     unsafe {
         let mut info = SHFILEINFOW::default();

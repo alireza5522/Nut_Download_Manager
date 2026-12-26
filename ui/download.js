@@ -4,7 +4,7 @@ let version = 0,
   picked = -1,
   categoryChanged = false;
 const categoryFolder = (k) => lib.settings.display.paths?.[k] || lib.settings.folder;
-const joinFile = (folder, name) => folder.replace(/[\\/]+$/, "") + "\\" + name;
+const joinFile = (folder, name) => folder.replace(/[\\/]+$/, "") + (windowsHost ? "\\" : "/") + name;
 const leaf = (path) => path.split(/[\\/]/).at(-1);
 const parentDir = (path) => path.slice(0, path.length - leaf(path).length);
 const safeGuess = (url) =>

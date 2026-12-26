@@ -1,14 +1,18 @@
 //! Multi-Network is scoped to the download's HTTP sessions. Never change OS routes.
+#[cfg(unix)]
+pub use crate::unix::adapters;
 use crate::{http::Url, transfer::Limit};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
+#[cfg(windows)]
+use std::ffi::CStr;
 use std::{
     collections::{BTreeMap, HashMap},
-    ffi::CStr,
     net::IpAddr,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
+#[cfg(windows)]
 use windows_sys::Win32::{
     Foundation::{ERROR_BUFFER_OVERFLOW, ERROR_NO_DATA},
     NetworkManagement::{IpHelper::*, Ndis::IfOperStatusUp},
@@ -88,6 +92,7 @@ pub struct Adapter {
 }
 
 // Addresses come from GetAdaptersAddresses or WINHTTP_CONNECTION_INFO.
+#[cfg(windows)]
 pub unsafe fn ip(addr: *const SOCKADDR) -> Option<IpAddr> {
     unsafe {
         match addr.as_ref()?.sa_family {
@@ -106,6 +111,7 @@ pub unsafe fn ip(addr: *const SOCKADDR) -> Option<IpAddr> {
     }
 }
 
+#[cfg(windows)]
 pub fn adapters() -> Result<Vec<Adapter>> {
     let mut bytes = 16_384u32;
     let mut list = Vec::new();

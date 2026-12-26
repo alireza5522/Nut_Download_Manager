@@ -444,8 +444,13 @@ function initPreferences() {
     for (const id of ["host", "port", "proxyUser", "proxyPass", "usehttp", "usehttps", "useftp"])
       $(id).disabled = !checked("manual");
     opDisable("advancedProxy", !checked("manual"));
-    $("pacAddress").disabled = !checked("pac");
-    for (const f of root.querySelectorAll(".dialPrefs fieldset")) f.disabled = !checked("dial");
+    if (!windowsHost) {
+      $("dial").disabled = $("pac").disabled = true;
+      $("pac").title = "Choose a fixed proxy or use the environment settings.";
+      $("dial").title = "Connect through your system network settings.";
+    }
+    $("pacAddress").disabled = !windowsHost || !checked("pac");
+    for (const f of root.querySelectorAll(".dialPrefs fieldset")) f.disabled = !windowsHost || !checked("dial");
   };
   root.addEventListener("change", toggle);
   toggle();

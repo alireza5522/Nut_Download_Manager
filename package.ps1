@@ -1,6 +1,8 @@
 param(
     [ValidatePattern('^https://github\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$')]
-    [string]$Repository
+    [string]$Repository,
+    [ValidateSet('x64','arm64')]
+    [string]$Architecture = 'x64'
 )
 $ErrorActionPreference = 'Stop'
 $stage = $null
@@ -24,7 +26,7 @@ try {
     if ($oldFlags) { $flags += $oldFlags }
     elseif ($env:RUSTFLAGS) { $flags += $env:RUSTFLAGS -split ' +' }
     $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
-    $target = 'x86_64-pc-windows-msvc'
+    $target = if ($Architecture -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
     cargo build --locked --release --bins --target $target
     if ($LASTEXITCODE -ne 0) { throw 'Release build failed.' }
     $bin = Join-Path $metadata.target_directory "$target\release"
@@ -53,7 +55,7 @@ try {
         Move-Item -LiteralPath "$browser\Nut-$family.zip" -Destination "$out\$name" -Force
         $name
     }
-    $windows = "Nut-$version-Windows-x64.zip"
+    $windows = "Nut-$version-Windows-$Architecture.zip"
     Compress-Archive -Path "$app\*" -DestinationPath "$out\$windows" -Force
     $hashes = foreach ($name in @($windows) + $names) {
         $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "$out\$name").Hash.ToLowerInvariant()

@@ -29,10 +29,12 @@ fn uid() -> String {
 }
 pub fn save_json(path: &Path, data: &impl Serialize) -> Result<()> {
     let tmp = path.with_extension("tmp");
-    let mut f = File::create(&tmp)?;
+    // serde_json emits many small writes for a long history. Batch system calls
+    // while keeping the on-disk checkpoint atomic and independent of file size.
+    let mut f = std::io::BufWriter::with_capacity(32 * 1024, File::create(&tmp)?);
     serde_json::to_writer(&mut f, data)?;
     f.flush()?;
-    f.sync_all()?;
+    f.get_ref().sync_all()?;
     drop(f);
     fs::rename(tmp, path)?;
     Ok(())
@@ -828,6 +830,9 @@ impl Manager {
                     !path.try_exists()?,
                     "A file already exists at the destination"
                 );
+                #[cfg(unix)]
+                crate::unix::move_file(&old, path)?;
+                #[cfg(windows)]
                 unsafe {
                     windows::Win32::Storage::FileSystem::MoveFileExW(
                         &windows::core::HSTRING::from(old.as_os_str()),
@@ -1093,6 +1098,9 @@ impl Manager {
         let mut finished = vec![];
         let active = !self.workers.is_empty();
         for j in &mut self.data.jobs {
+            if self.workers.is_empty() {
+                break;
+            }
             let Some(w) = self.workers.get_mut(&j.id) else {
                 continue;
             };
@@ -1235,6 +1243,7 @@ impl Manager {
         while !self.closing
             && !self.data.quota.blocked()
             && self.workers.len() < self.data.settings.parallel
+            && self.data.jobs.iter().any(|j| j.state == Queued)
         {
             let eligible = self
                 .data

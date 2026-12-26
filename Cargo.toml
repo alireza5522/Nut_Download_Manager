@@ -1,10 +1,10 @@
 [package]
 name = "nut-download-manager"
 default-run = "nut"
-version = "0.3.5"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.90"
-description = "A Windows download manager with resumable transfers, scheduled queues and browser integration"
+description = "A desktop download manager with resumable transfers, scheduled queues and browser integration"
 license = "MIT"
 
 [[bin]]
@@ -18,6 +18,11 @@ ui-test = []
 anyhow = "1"
 serde = {version = "1", features = ["derive"]}
 serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
 webview2-com = "0.39.1"
 windows = { version = "0.62", features = [
   "Win32_Foundation", "Win32_System_Com", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm",

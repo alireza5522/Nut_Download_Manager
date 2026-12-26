@@ -255,7 +255,7 @@ function startRowSelection(e) {
   const first = e.target.closest("[data-id]")?.dataset.id;
   if (!first && !e.target.closest("#filler")) return;
   const origin = e.shiftKey && visible.some((j) => j.id === anchor) ? anchor : first;
-  const previous = e.ctrlKey ? [...selected] : [];
+  const previous = (e.ctrlKey || (!windowsHost && e.metaKey)) ? [...selected] : [];
   const startY = e.clientY + grid.scrollTop;
   let box, last, frame, x = e.clientX, y = e.clientY;
 
@@ -756,7 +756,7 @@ function command(op) {
       child("donate", t("registration"));
       break;
     case "about":
-      showInfo(tr("About NDM", "دربارهٔ NDM"), `Nut Download Manager ${params.version}\nWindows x64 · Rust · WebView2\nMIT License`);
+      showInfo(tr("About NDM", "دربارهٔ NDM"), `Nut Download Manager ${params.version}\n${params.platform || "Windows x64 · Rust · WebView2"}\nMIT License`);
       break;
     case "tip":
     case "helpQ":
@@ -841,7 +841,7 @@ function mainEvents() {
       mainView();
       $("tree").querySelector(".current")?.focus({ preventScroll: true });
     } else if (d.sort && !e.target.dataset.col) sortBy(d.sort);
-    else if (row) selectRow(row.dataset.id, e.ctrlKey, e.shiftKey);
+    else if (row) selectRow(row.dataset.id, e.ctrlKey || (!windowsHost && e.metaKey), e.shiftKey);
     else if (e.target.closest("#filler")) {
       selected.clear();
       mainView();
@@ -875,20 +875,21 @@ function mainEvents() {
   window.onblur = hideMenus;
   window.onkeydown = (e) => {
     if ($("prompt").open) return;
-    if (e.isComposing || e.altKey || e.metaKey) return;
+    if (e.isComposing || e.altKey || (e.metaKey && windowsHost)) return;
+    const shortcut = e.ctrlKey || e.metaKey;
     const k = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
     if (k === "escape") {
       hideMenus();
       return;
     }
-    if (e.ctrlKey && k === "a") {
+    if (shortcut && k === "a") {
       hideMenus();
       e.preventDefault();
       selected = new Set(visible.map((j) => j.id));
       mainView();
       return;
     }
-    const op = e.ctrlKey
+    const op = shortcut
       ? { n: "add", v: "clipboard", c: "copy", f: "find", m: "rename" }[k]
       : {
           f3: "next",

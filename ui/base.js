@@ -1,6 +1,13 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
-const app = window.chrome.webview;
+// Both native WebKit ports use a private message handler on the local document.
+const windowsHost = !!window.chrome?.webview;
+const app = window.chrome?.webview ?? Object.assign(new EventTarget(), {
+  postMessage(value) { window.webkit.messageHandlers.nut.postMessage(JSON.stringify(value)); },
+});
+if (!windowsHost) {
+  window.nutReceive = (data) => app.dispatchEvent(new MessageEvent("message", { data }));
+}
 const paths = {
   add: "M12 5v14M5 12h14",
   close: "M6 6l12 12M6 18 18 6",
@@ -256,7 +263,7 @@ function promptBox(title, body, ok = null, name = "OK") {
 }
 const ask = (title, msg, ok) => promptBox(title, `<p dir="auto">${esc(msg)}</p>`, ok);
 const showInfo = (title, msg) => promptBox(title, `<p dir="auto">${esc(msg)}</p>`);
-const systemName = () => tr("Windows / browser settings", "تنظیمات ویندوز و مرورگر");
+const systemName = () => windowsHost ? tr("Windows / browser settings", "تنظیمات ویندوز و مرورگر") : tr("Environment / browser settings", "\u062a\u0646\u0638\u06cc\u0645\u0627\u062a \u0645\u062d\u06cc\u0637 \u0648 \u0645\u0631\u0648\u0631\u06af\u0631");
 function routeName(p) {
   if (!p || p.mode === "system") return systemName();
   if (p.mode === "direct") return tr("Direct connection", "اتصال مستقیم");
@@ -353,7 +360,18 @@ function fileIcon(name, n = 16) {
   const src = iconCache.get(key);
   return `<span class="shellIcon" data-ext="${key}" style="width:${n}px;height:${n}px">${src ? `<img src="${src}" alt="">` : picture("other")}</span>`;
 }
-function applyIcon({ icon, data }) {
+function applyIcon({ icon, data, png }) {
+  if (png) {
+    const src = "data:image/png;base64," + png;
+    iconCache.set(icon, src);
+    document.querySelectorAll('.shellIcon[data-ext="' + icon + '"]').forEach((el) => {
+      const image = new Image();
+      image.src = src;
+      image.alt = "";
+      el.replaceChildren(image);
+    });
+    return;
+  }
   const c = document.createElement("canvas");
   c.width = c.height = parseInt(icon);
   c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data), c.width, c.height), 0, 0);

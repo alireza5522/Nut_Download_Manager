@@ -26,7 +26,8 @@ function syncCompletion() {
   const locked = $("completeDialog") && checked("completeDialog");
   for (const id of ["disconnect", "exitAfter", "turnOff"]) $(id).disabled = !!locked;
   $("power").disabled = !!locked || !checked("turnOff");
-  $("force").disabled = $("power").disabled || val("power") === "sleep";
+  if (!windowsHost) $("disconnect").disabled = true;
+  $("force").disabled = !windowsHost || $("power").disabled || val("power") === "sleep";
   if ($("openAfter")) {
     $("afterPath").disabled = !checked("openAfter");
     root.querySelector("[data-do=pickAfter]").disabled = !checked("openAfter");

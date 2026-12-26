@@ -1,5 +1,7 @@
+#[cfg(windows)]
+use crate::http;
 use crate::{
-    http::{self, Response, Url},
+    http::{Response, Url},
     model::{Job, save_json},
     network::{Adapter, Counters, Limits, Plan},
 };
@@ -16,6 +18,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+#[cfg(windows)]
 use windows_sys::Win32::Storage::FileSystem::MoveFileW;
 
 #[derive(Default)]
@@ -136,21 +139,26 @@ fn scratch(job: &Job) -> Result<(Scratch, File)> {
 fn publish(job: &Job, scratch: Scratch, mut file: File, run: &Progress) -> Result<PathBuf> {
     file.flush()?;
     if let Some(date) = run.modified.lock().unwrap().as_ref() {
-        use std::os::windows::fs::FileTimesExt;
-        use windows_sys::Win32::{
-            Networking::WinHttp::WinHttpTimeToSystemTime, System::Time::SystemTimeToFileTime,
-        };
-        let mut st = Default::default();
-        let mut ft = Default::default();
-        if unsafe {
-            WinHttpTimeToSystemTime(http::wide(date).as_ptr(), &mut st) != 0
-                && SystemTimeToFileTime(&st, &mut ft) != 0
-        } {
-            let ticks = (u64::from(ft.dwHighDateTime) << 32) | u64::from(ft.dwLowDateTime);
-            if let Some(delta) = ticks.checked_sub(116_444_736_000_000_000) {
-                let date = std::time::UNIX_EPOCH
-                    + Duration::new(delta / 10000000, (delta % 10000000) as u32 * 100);
-                let _ = file.set_times(fs::FileTimes::new().set_created(date));
+        #[cfg(unix)]
+        crate::unix::set_modified(&file, date);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::FileTimesExt;
+            use windows_sys::Win32::{
+                Networking::WinHttp::WinHttpTimeToSystemTime, System::Time::SystemTimeToFileTime,
+            };
+            let mut st = Default::default();
+            let mut ft = Default::default();
+            if unsafe {
+                WinHttpTimeToSystemTime(http::wide(date).as_ptr(), &mut st) != 0
+                    && SystemTimeToFileTime(&st, &mut ft) != 0
+            } {
+                let ticks = (u64::from(ft.dwHighDateTime) << 32) | u64::from(ft.dwLowDateTime);
+                if let Some(delta) = ticks.checked_sub(116_444_736_000_000_000) {
+                    let date = std::time::UNIX_EPOCH
+                        + Duration::new(delta / 10000000, (delta % 10000000) as u32 * 100);
+                    let _ = file.set_times(fs::FileTimes::new().set_created(date));
+                }
             }
         }
     }
@@ -158,15 +166,19 @@ fn publish(job: &Job, scratch: Scratch, mut file: File, run: &Progress) -> Resul
     drop(file);
     run.check()?;
     // Mark downloaded files as Internet content on volumes supporting ADS.
-    let mut stream = scratch.0.as_os_str().to_os_string();
-    stream.push(":Zone.Identifier");
-    let _ = fs::write(stream, b"[ZoneTransfer]\r\nZoneId=3\r\n");
+    #[cfg(windows)]
+    {
+        let mut stream = scratch.0.as_os_str().to_os_string();
+        stream.push(":Zone.Identifier");
+        let _ = fs::write(stream, b"[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
     let name = Path::new(&job.name);
     let stem = name.file_stem().unwrap_or_default().to_string_lossy();
     let ext = name
         .extension()
         .map(|x| format!(".{}", x.to_string_lossy()))
         .unwrap_or_default();
+    #[cfg(windows)]
     let from = http::wide(&scratch.0.to_string_lossy());
     for i in 0..10000 {
         run.check()?;
@@ -175,22 +187,36 @@ fn publish(job: &Job, scratch: Scratch, mut file: File, run: &Progress) -> Resul
         } else {
             format!("{stem} ({i}){ext}")
         });
-        let to = http::wide(&path.to_string_lossy());
-        if i == 0 && job.overwrite {
-            unsafe {
-                windows::Win32::Storage::FileSystem::MoveFileExW(
-                    &windows::core::HSTRING::from(scratch.0.as_os_str()),
-                    &windows::core::HSTRING::from(path.as_os_str()),
-                    windows::Win32::Storage::FileSystem::MOVEFILE_REPLACE_EXISTING,
-                )?;
+        #[cfg(unix)]
+        let e = {
+            if i == 0 && job.overwrite {
+                fs::rename(&scratch.0, &path)?;
+                return Ok(path);
             }
-            return Ok(path);
-        }
-        // MoveFileW atomically refuses to replace an existing destination.
-        if unsafe { MoveFileW(from.as_ptr(), to.as_ptr()) } != 0 {
-            return Ok(path);
-        }
-        let e = std::io::Error::last_os_error();
+            match crate::unix::publish(&scratch.0, &path) {
+                Ok(()) => return Ok(path),
+                Err(e) => e,
+            }
+        };
+        #[cfg(windows)]
+        let e = {
+            let to = http::wide(&path.to_string_lossy());
+            if i == 0 && job.overwrite {
+                unsafe {
+                    windows::Win32::Storage::FileSystem::MoveFileExW(
+                        &windows::core::HSTRING::from(scratch.0.as_os_str()),
+                        &windows::core::HSTRING::from(path.as_os_str()),
+                        windows::Win32::Storage::FileSystem::MOVEFILE_REPLACE_EXISTING,
+                    )?;
+                }
+                return Ok(path);
+            }
+            // MoveFileW atomically refuses to replace an existing destination.
+            if unsafe { MoveFileW(from.as_ptr(), to.as_ptr()) } != 0 {
+                return Ok(path);
+            }
+            std::io::Error::last_os_error()
+        };
         if e.kind() != std::io::ErrorKind::AlreadyExists {
             return Err(e.into());
         }
@@ -415,8 +441,7 @@ fn attempt(
         (url.request(Some((0, 0)), None)?, None)
     };
     if job.config["creationDate"] == true {
-        use windows_sys::Win32::Networking::WinHttp::WINHTTP_QUERY_LAST_MODIFIED;
-        *run.modified.lock().unwrap() = probe.header(WINHTTP_QUERY_LAST_MODIFIED);
+        *run.modified.lock().unwrap() = probe.header(crate::http::LAST_MODIFIED);
     }
     run.check()?;
     if matches!(probe.status, 200 | 206) {
@@ -563,9 +588,7 @@ fn attempt(
                     let (next, adapter) = p.probe(url, None)?;
                     *run.tag.lock().unwrap() = next.tag();
                     if job.config["creationDate"] == true {
-                        *run.modified.lock().unwrap() = next.header(
-                            windows_sys::Win32::Networking::WinHttp::WINHTTP_QUERY_LAST_MODIFIED,
-                        );
+                        *run.modified.lock().unwrap() = next.header(crate::http::LAST_MODIFIED);
                     }
                     res = next;
                     source = Some(adapter);

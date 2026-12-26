@@ -58,6 +58,14 @@ window.addEventListener("error", (e) => qaLog("ERROR " + e.message + " " + e.lin
   }
   switch (params.kind) {
     case "main":
+      if (idleProbe) {
+        qaLog("idle");
+        await qaWait(8000);
+        qaLog("minimized", { hide: true });
+        await qaWait(10000);
+        send("quit");
+        return;
+      }
       if (trayOnly) {
         qaClick("stop");
         await qaUntil(() => !lib.queues[0].enabled, "stop queue");

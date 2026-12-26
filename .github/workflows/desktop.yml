@@ -1,0 +1,149 @@
+name: Desktop checks and release
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            arch: x64
+            assets: 'release/v*/*.zip'
+          - runner: windows-11-arm
+            arch: arm64
+            assets: 'release/v*/*-Windows-arm64.zip'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Rust components
+        run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
+      - name: Use the supported Rust version
+        run: rustup override set 1.90.0
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets --release -- -D warnings
+      - run: cargo test --locked --release
+      - run: node tests/browser.cjs
+      - name: Build and verify Windows and browser packages
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json).packages[0].version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Expected tag v$version"
+          }
+          $target = if ('${{ matrix.arch }}' -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+          rustup target add $target
+          .\package.ps1 -Architecture ${{ matrix.arch }} -Repository "https://github.com/$env:GITHUB_REPOSITORY"
+          python tests/verify_release.py ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
+        with:
+          name: verified-windows-${{ matrix.arch }}
+          path: ${{ matrix.assets }}
+          if-no-files-found: error
+          retention-days: 7
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libwebkit2gtk-4.1-dev libcurl4-openssl-dev libsecret-1-dev xvfb xauth dbus-x11
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
+          rustup override set 1.90.0
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo test --locked --release
+      - run: python3 tests/verify_unix.py
+      - run: cargo build --locked --release --features ui-test --bins
+      - name: Verify the WebKit bridge and a local download
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            dbus-run-session -- xvfb-run -a python3 tests/verify_webkit.py target/release/nut
+          else
+            python3 tests/verify_webkit.py target/release/nut
+          fi
+      - run: python3 package_unix.py
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
+        with:
+          name: verified-${{ matrix.runner }}
+          path: release/v*/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, unix]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: verified-*
+          merge-multiple: true
+          path: assets
+      - name: Create a draft for review
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $PSNativeCommandUseErrorActionPreference = $false
+          gh release view $tag --json url
+          if ($LASTEXITCODE -eq 0) {
+            Write-Output 'This release already exists. Leaving it unchanged.'
+            exit 0
+          }
+          $version = $tag.Substring(1)
+          $assets = Get-ChildItem -LiteralPath assets -Recurse -File | Sort-Object Name
+          $expected = 'Chromium.zip','Firefox.zip','Windows-x64.zip','Windows-arm64.zip','Linux-x64.tar.gz','Linux-arm64.tar.gz','macOS-x64.tar.gz','macOS-arm64.tar.gz'
+          $names = $expected | ForEach-Object { "Nut-$version-$_" }
+          if (Compare-Object $names $assets.Name -CaseSensitive) { throw 'Check platform assets and versions.' }
+          $assets | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          } | Set-Content -Encoding ascii SHA256SUMS.txt
+          $files = @($assets.FullName) + @('SHA256SUMS.txt')
+          gh release create $tag --draft --verify-tag --title "Nut Download Manager $version" --notes-file "docs/releases/$tag.md" @files

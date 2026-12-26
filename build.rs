@@ -93,10 +93,12 @@ fn arrows(x: f64, y: f64) -> Option<[u8; 3]> {
     None
 }
 fn icon(kind: u8) -> Vec<u8> {
-    let sizes = [16u32, 20, 24, 32, 40, 48, 64, 96, 128, 256];
+    icon_sizes(kind, &[16, 20, 24, 32, 40, 48, 64, 96, 128, 256])
+}
+fn icon_sizes(kind: u8, sizes: &[u32]) -> Vec<u8> {
     let mut out = vec![0, 0, 1, 0, sizes.len() as u8, 0];
     let mut images = Vec::new();
-    for n in sizes {
+    for &n in sizes {
         let offset = 6 + 16 * sizes.len() as u32 + images.len() as u32;
         let mask = n.div_ceil(32) * 4 * n;
         let len = 40 + n * n * 4 + mask;
@@ -184,13 +186,30 @@ fn main() {
         .replace(include_str!("ui/network.js"), "")
         .replace(include_str!("ui/schedule.js"), "");
     fs::write(out.join("main.html"), main).unwrap();
+    let platform = env::var("CARGO_CFG_TARGET_OS").unwrap();
+    if platform != "windows" {
+        println!("cargo:rerun-if-changed=native");
+        fs::write(out.join("classic.ico"), icon_sizes(1, &[32, 16])).unwrap();
+        // Cross-target cargo check only needs Rust metadata. Link on the native runner.
+        if env::var("HOST") == env::var("TARGET") {
+            compile_native(&out, &platform);
+        }
+        return;
+    }
     let kits = PathBuf::from(env::var_os("ProgramFiles(x86)").unwrap_or_default())
         .join("Windows Kits/10/bin");
     let rc = fs::read_dir(kits)
         .into_iter()
         .flatten()
         .flatten()
-        .map(|d| d.path().join("x64/rc.exe"))
+        .map(|d| {
+            let x64 = d.path().join("x64/rc.exe");
+            if x64.exists() {
+                x64
+            } else {
+                d.path().join("arm64/rc.exe")
+            }
+        })
         .filter(|p| p.exists())
         .max()
         .unwrap_or_else(|| "rc.exe".into());
@@ -239,5 +258,70 @@ END"#
         );
     } else {
         println!("cargo:warning=Windows resource compiler unavailable. Building without icon.");
+    }
+}
+
+fn compile_native(out: &std::path::Path, os: &str) {
+    let mac = os == "macos";
+    let packages = ["webkit2gtk-4.1", "libsecret-1", "libcurl"];
+    let pkg = |arg: &str| {
+        let result = Command::new("pkg-config")
+            .arg(arg)
+            .args(packages)
+            .output()
+            .expect("Install pkg-config");
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        String::from_utf8(result.stdout).unwrap()
+    };
+    let flags = if mac { String::new() } else { pkg("--cflags") };
+    for file in [
+        "native/transfer.c",
+        if mac {
+            "native/macos.m"
+        } else {
+            "native/linux.c"
+        },
+    ] {
+        let mut cc = Command::new("cc");
+        let obj = out.join(if file.ends_with("transfer.c") {
+            "transport.o"
+        } else {
+            "desktop.o"
+        });
+        cc.args([
+            "-c",
+            file,
+            "-O2",
+            "-fPIC",
+            "-Wall",
+            "-Werror=implicit-function-declaration",
+        ])
+        .args(flags.split_whitespace());
+        if file.ends_with(".m") {
+            cc.args(["-fobjc-arc", "-fblocks"]);
+        }
+        assert!(
+            cc.arg("-o")
+                .arg(&obj)
+                .status()
+                .expect("Install a C compiler")
+                .success(),
+            "Native build failed: {file}"
+        );
+        println!("cargo:rustc-link-arg-bin=nut={}", obj.display());
+    }
+    if mac {
+        for name in ["Cocoa", "WebKit", "Security"] {
+            println!("cargo:rustc-link-arg-bin=nut=-Wl,-framework,{name}");
+        }
+        println!("cargo:rustc-link-arg-bin=nut=-lcurl");
+    } else {
+        for flag in pkg("--libs").split_whitespace() {
+            println!("cargo:rustc-link-arg-bin=nut={flag}");
+        }
     }
 }

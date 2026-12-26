@@ -1,53 +1,84 @@
 # Releasing Nut Download Manager
 
-Nut uses a single version for the desktop app, native messaging host package and both extensions. Each stable release has a tag such as `v0.3.5`. The public downloads are ZIP files attached to the GitHub release. Keep outputs out of Git.
+Use one tag for each source version. Attach separate archives for each operating system and CPU to the same GitHub release. The app, bridge, Chromium extension and Firefox extension share the same numeric version. Generated bundles stay under the ignored `release/` directory.
 
 ## First push
 
-Create an empty GitHub repository without initializing files. Open PowerShell in your local repository and run the following once. Substitute your actual repository URL.
+Create an empty GitHub repository. From the project root, replace `OWNER` with your account or organization. Use your actual repository name.
 
-```powershell
+```sh
 git status
 git remote add origin https://github.com/OWNER/Nut_Download_Manager.git
 git push -u origin main
 ```
 
-Choose **one** of the following release paths. Creating a tag through GitHub while publishing a manual release can also trigger tag workflows. The automated workflow checks for an existing release before creating a draft.
+## Check the desktop builds before tagging
 
-## Publish the prepared files manually
+Open **Actions → Desktop checks and release**. A push to `main` runs the build matrix. You can also choose **Run workflow** to check a branch without publishing. Inspect the logs for every target.
 
-1. Open **Releases → Draft a new release** in the GitHub repository.
-2. Select or create `v0.3.5` at the exact commit used for packaging. For a first upload this is the initial `main` commit.
-3. Use **Nut Download Manager 0.3.5** as the title and paste the contents of `docs/releases/v0.3.5.md` as the description.
-4. Attach the three ZIP files and `SHA256SUMS.txt` from `release\v0.3.5\`. Keep the filenames unchanged. GitHub provides source archives for the tag.
-5. Check the version, release notes and asset names. Choose **Publish release** when ready. Mark a test release as a pre-release if appropriate.
+| Target | Runner | Desktop asset for 0.4.0 |
+| --- | --- | --- |
+| Windows x64 | `windows-latest` | `Nut-0.4.0-Windows-x64.zip` |
+| Windows ARM64 | `windows-11-arm` | `Nut-0.4.0-Windows-arm64.zip` |
+| Linux x64 | `ubuntu-24.04` | `Nut-0.4.0-Linux-x64.tar.gz` |
+| Linux ARM64 | `ubuntu-24.04-arm` | `Nut-0.4.0-Linux-arm64.tar.gz` |
+| macOS Intel | `macos-15-intel` | `Nut-0.4.0-macOS-x64.tar.gz` |
+| macOS Apple silicon | `macos-15` | `Nut-0.4.0-macOS-arm64.tar.gz` |
 
-The prepared local ZIP has no hardcoded repository URL. To enable the in-app GitHub links before a manual upload, rebuild it with `.\package.ps1 -Repository 'https://github.com/OWNER/Nut_Download_Manager'` using the real URL. Upload the new ZIPs and matching checksum file together.
+Hosted runner availability depends on the repository and plan. For each non-PR run the workflow retains successful build artifacts for seven days. Extract the GitHub Actions artifact wrapper to access the actual archives. The Windows x64 job also supplies `Nut-0.4.0-Chromium.zip` and `Nut-0.4.0-Firefox.zip`. The extensions are shared across desktop platforms.
+
+The Linux and macOS jobs run WebKit against a loopback server and check the downloaded bytes. On a real desktop also exercise the clipboard, drag and drop, file dialogs, tray or Dock restore, pause and resume, schedules, password storage and browser handoff. Test multiple independent network adapters where available. Confirm that quitting closes the app and that the browser host can be disconnected. Test on a clean user account before advertising a new platform as stable.
 
 ## Create a draft from a tag
 
-Enable GitHub Actions for the repository. The tag job requires permission to write repository contents. Push the release commit first, then its tag.
+Enable GitHub Actions and allow the release job to write repository contents. Once the release commit has passed the checks, run the following at that exact commit.
 
-```powershell
-git push origin main
-git tag -a v0.3.5 -m "Nut Download Manager 0.3.5"
-git push origin v0.3.5
+```sh
+git tag -a v0.4.0 -m "Nut Download Manager 0.4.0"
+git push origin v0.4.0
 ```
 
-The Windows workflow checks the version, runs tests, packages the files and creates a **draft** with the corresponding notes. It sets `support.json` in the Windows ZIP to the current GitHub repository. Once the run succeeds, open the draft, download and check the files, then select **Publish release**. If a release already exists, the workflow leaves it untouched. An ordinary push to `main` runs checks without creating a release.
+The workflow checks the tag against Cargo, sets the GitHub URL in the packaged `support.json`, builds the target matrix and verifies the eight filenames. After all jobs succeed it creates `SHA256SUMS.txt` and a **draft** using `docs/releases/v0.4.0.md`. If a release already exists for the tag, the job leaves it unchanged.
+
+Open **Releases**, review the draft, download and verify the assets and choose **Publish release** when ready. Mark a preview as a pre-release. No Windows signing certificate, Apple Developer ID, notarization or Firefox store signing is included. macOS bundles receive a local ad hoc signature. Signing or notarizing a bundle later requires repackaging and regenerating the hashes.
+
+## Build and upload manually
+
+Use the [build instructions](../README.md#build-from-source) on each target machine. Run the following in a fresh checkout of the tagged version. To enable app links in a manual build, set the GitHub URL in `support.json` before packaging. Windows also accepts `-Repository 'https://github.com/OWNER/Nut_Download_Manager'`. Leave the URL empty if it is undecided.
+
+```powershell
+# Windows x64
+.\package.ps1
+python tests/verify_release.py
+
+# Windows ARM64 on an ARM64 development machine
+.\package.ps1 -Architecture arm64
+python tests/verify_release.py arm64
+```
+
+```sh
+# Linux or macOS with Python 3.11+
+python3 tests/verify_unix.py
+python3 package_unix.py
+```
+
+Collect only tested archives in a clean folder. Include one copy of each extension. Windows packaging creates a checksum file for the three ZIP files from that invocation. For a combined release, run the following from the folder containing exactly the archives you will attach.
+
+```powershell
+Get-ChildItem -File | Where-Object { $_.Name -match '^Nut-.*\.(zip|tar\.gz)$' } |
+    Sort-Object Name | ForEach-Object {
+        $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $($_.Name)"
+    } | Set-Content -Encoding ascii SHA256SUMS.txt
+```
+
+Open **Releases → Draft a new release**, choose the matching tag and commit, enter the title and copy the matching release notes. Attach the archives and checksum list. For a partial release, specify which targets are included. Creating a tag can also start the workflow. Check for an existing draft before creating another one. GitHub provides source archives automatically.
 
 ## Prepare the next version
 
-1. Choose a new numeric version such as `0.3.6` for a fix or `0.4.0` for a feature release. Never reuse a published tag for different files.
-2. Update `version` in `Cargo.toml`, `browser/extension/manifest.json` and `browser/firefox/manifest.json`. Run `cargo check` once to refresh the root package version in `Cargo.lock`. Review the diff. The About dialog and Windows resource version come from Cargo.
-3. Write `docs/releases/v0.3.6.md`. Include requirements, changes, known issues and any upgrade steps. Review `THIRD_PARTY_NOTICES.txt` whenever dependencies change.
-4. Run the tests in the main README, then `.\package.ps1`. Run `python tests/verify_release.py` to check the packaged files. Extract to a fresh folder and test launching, pausing and resuming a file, browser handoff and disconnect.
-5. Commit the reviewed source changes and release notes. Push and follow either path above with the new tag. If an upload failed, check the existing draft and logs before retrying.
+1. Choose a new version, such as `0.4.1` for a fix or `0.5.0` for a new feature. Keep published tags unchanged.
+2. Update `Cargo.toml`, `browser/extension/manifest.json` and `browser/firefox/manifest.json`. Run `cargo check` to refresh the root version in `Cargo.lock`. Review the diff and third-party notices.
+3. Add `docs/releases/v0.4.1.md` with requirements, upgrade steps and known limitations. Adjust sample filenames where appropriate.
+4. Run the checks from the README and test the packaged files. Commit and push the source and notes. Create the new tag only after the matrix passes.
 
-## Multiple platforms
-
-One tag can have several platform assets for the same source version. At present only **Windows x64** is supported. A Linux or macOS build first needs replacements for Win32, WebView2, WinHTTP, credential storage, the tray, browser registration and other Windows integrations. Changing a filename or runner is insufficient.
-
-After a port exists, build and test each platform and CPU on an appropriate runner. Use distinct filenames such as `Nut-0.4.0-Windows-x64.zip`, `Nut-0.4.0-Linux-x64.tar.gz` and `Nut-0.4.0-macOS-arm64.dmg`. These are naming examples. Collect the verified artifacts, generate a single checksum list and attach them all to the same draft. Use a separate tag for each different source version.
-
-[GitHub release documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) · [GitHub CLI release creation](https://cli.github.com/manual/gh_release_create)
+[Managing releases on GitHub](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) · [Hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)

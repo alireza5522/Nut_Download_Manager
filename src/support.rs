@@ -1,6 +1,14 @@
 use super::*;
+pub fn resource(name: &str) -> Result<std::path::PathBuf> {
+    let path = std::env::current_exe()?;
+    #[cfg(target_os = "macos")]
+    if let Some(dir) = path.parent().filter(|dir| dir.ends_with("Contents/MacOS")) {
+        return Ok(dir.with_file_name("Resources").join(name));
+    }
+    Ok(path.with_file_name(name))
+}
 fn config() -> Result<Value> {
-    let path = std::env::current_exe()?.with_file_name("support.json");
+    let path = resource("support.json")?;
     let src = match fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -45,6 +53,11 @@ fn target(cfg: &Value, op: &str) -> Result<String> {
         _ => anyhow::bail!("Unknown destination"),
     })
 }
+#[cfg(unix)]
+pub fn open(_: WindowId, op: &str) -> Result<()> {
+    unix::open_uri(&target(&config()?, op)?)
+}
+#[cfg(windows)]
 pub fn open(h: HWND, op: &str) -> Result<()> {
     let link = target(&config()?, op)?;
     let result = unsafe {

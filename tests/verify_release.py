@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import sys
 import tomllib
 from zipfile import ZipFile
 
@@ -12,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
 OUT = ROOT / "release" / f"v{VERSION}"
 PREFIX = f"Nut-{VERSION}-"
+ARCH = sys.argv[1] if len(sys.argv) > 1 else "x64"
+MACHINE = {"x64": 0x8664, "arm64": 0xAA64}[ARCH]
 EXTENSIONS = {"Chromium": "extension", "Firefox": "firefox"}
 
 
@@ -23,7 +26,7 @@ def check(condition, message):
 def verify_binary(data, name):
     check(data[:2] == b"MZ", f"Missing executable header in {name}")
     offset = struct.unpack_from("<I", data, 60)[0]
-    check(data[offset:offset + 6] == b"PE\0\0\x64\x86", f"Expected x64 PE in {name}")
+    check(data[offset:offset + 6] == b"PE\0\0" + struct.pack("<H", MACHINE), f"Expected {ARCH} PE in {name}")
     for path in (os.getenv("USERPROFILE"), str(ROOT)):
         if path:
             for encoding in ("utf-8", "utf-16le"):
@@ -54,12 +57,12 @@ def verify_extension(app, family, folder):
 
 def main():
     hashes = []
-    for family in ["Windows-x64", *EXTENSIONS]:
+    for family in [f"Windows-{ARCH}", *EXTENSIONS]:
         path = OUT / f"{PREFIX}{family}.zip"
         hashes.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}")
     check(hashes == (OUT / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines(),
           "SHA-256 list differs from the archives")
-    with ZipFile(OUT / f"{PREFIX}Windows-x64.zip") as app:
+    with ZipFile(OUT / f"{PREFIX}Windows-{ARCH}.zip") as app:
         check(app.testzip() is None, "Damaged Windows ZIP")
         files = {"LICENSE", "README.md", "THIRD_PARTY_NOTICES.txt", "docs/progress.png",
                  "docs/RELEASING.md", "browser/README.md", "browser/Connect-Nut.cmd",
@@ -79,7 +82,7 @@ def main():
         files.add("support.json")
         check(set(app.namelist()) == files and len(app.namelist()) == len(files),
               "Unexpected Windows ZIP contents")
-    print(f"Verified Nut {VERSION} for Windows x64, Chromium and Firefox, including SHA-256 digests.")
+    print(f"Verified Nut {VERSION} for Windows {ARCH}, Chromium and Firefox, including SHA-256 digests.")
 
 
 if __name__ == "__main__":
