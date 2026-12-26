@@ -30,6 +30,11 @@ fn dialog(id: WindowId, kind: &str, text: &str) -> Option<String> {
     owned(unsafe { nut_dialog(id, kind.as_ptr(), text.as_ptr()) })
 }
 pub fn alert(message: &str) {
+    #[cfg(feature = "ui-test")]
+    if std::env::var_os("NUT_SMOKE").is_some() {
+        eprintln!("WebKit test alert: {message}");
+        std::process::exit(1);
+    }
     dialog(1, "alert", message);
 }
 pub fn confirm(message: &str) -> bool {

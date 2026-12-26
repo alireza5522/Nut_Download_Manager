@@ -100,12 +100,66 @@ fn send(h: WindowId, value: impl serde::Serialize) {
         }
     }
 }
+// A native host normally writes the request and exits before the next UI tick.
+// Read queued bytes without changing socket options on an already closed peer.
+struct LinkReader {
+    stream: UnixStream,
+    data: Vec<u8>,
+    opened: Instant,
+}
+impl LinkReader {
+    fn new(stream: UnixStream) -> Self {
+        Self {
+            stream,
+            data: Vec::new(),
+            opened: Instant::now(),
+        }
+    }
+
+    fn receive(&mut self) -> std::io::Result<Option<&str>> {
+        use std::io::{Error, ErrorKind};
+        use std::os::fd::AsRawFd;
+        let mut buf = [0u8; 4096];
+        loop {
+            // SAFETY: stream owns the fd and buf is writable for exactly buf.len() bytes.
+            let n = unsafe {
+                libc::recv(
+                    self.stream.as_raw_fd(),
+                    buf.as_mut_ptr().cast(),
+                    buf.len(),
+                    libc::MSG_DONTWAIT,
+                )
+            };
+            if n < 0 {
+                let err = Error::last_os_error();
+                match err.kind() {
+                    ErrorKind::WouldBlock if self.opened.elapsed() < Duration::from_secs(2) => {
+                        return Ok(None);
+                    }
+                    ErrorKind::Interrupted => continue,
+                    _ => return Err(err),
+                }
+            }
+            if n == 0 {
+                return std::str::from_utf8(&self.data)
+                    .map(Some)
+                    .map_err(|_| ErrorKind::InvalidData.into());
+            }
+            if self.data.len() + n as usize > 30000 {
+                return Err(ErrorKind::InvalidData.into());
+            }
+            self.data.extend_from_slice(&buf[..n as usize]);
+        }
+    }
+}
+
 struct Desktop {
     manager: Manager,
     screens: Vec<Screen>,
     next: WindowId,
     main_painted: bool,
     incoming: UnixListener,
+    readers: Vec<LinkReader>,
     pending: VecDeque<Value>,
     cancelled: config::Cancelled,
     tests: mpsc::Receiver<(WindowId, Value)>,
@@ -379,32 +433,38 @@ impl Desktop {
         }
         Ok(())
     }
-    fn receive_links(&mut self) -> Result<()> {
-        // The socket can receive requests during AppKit startup. Keep them
-        // queued until WebKit has installed its handler and shown the main view.
-        for _ in 0..8 {
+    fn receive_links(&mut self) {
+        while self.readers.len() < 8 {
             let Ok((stream, _)) = self.incoming.accept() else {
                 break;
             };
-            // BSD sockets can inherit O_NONBLOCK from the listener.
-            stream.set_nonblocking(false)?;
-            stream.set_read_timeout(Some(Duration::from_millis(100)))?;
-            let mut raw = String::new();
-            if stream.take(30001).read_to_string(&mut raw).is_err() || raw.len() > 30000 {
-                continue;
-            }
-            if let Some(value) = draft(&raw)
+            self.readers.push(LinkReader::new(stream));
+        }
+        let mut activate = false;
+        self.readers.retain_mut(|reader| {
+            let raw = match reader.receive() {
+                Ok(None) => return true,
+                Ok(Some(data)) => data,
+                Err(err) => {
+                    eprintln!("Discarding incomplete desktop request: {err}");
+                    return false;
+                }
+            };
+            if let Some(value) = draft(raw)
                 && self.pending.len() < 100
                 && (value["browser"] != true || self.manager.data.settings.browser)
             {
                 #[cfg(feature = "ui-test")]
                 eprintln!("Accepted desktop link");
-                self.pending.push_back(value)
+                self.pending.push_back(value);
             }
+            activate = true;
+            false
+        });
+        if activate {
             action(1, "show");
             self.update(1, Value::Null);
         }
-        Ok(())
     }
     fn pulse(&mut self) -> Result<()> {
         for (h, q) in EVENTS.with(|v| v.take()) {
@@ -429,7 +489,7 @@ impl Desktop {
         }
         self.last_tick = Instant::now();
         if self.main_painted {
-            self.receive_links()?;
+            self.receive_links();
         }
         if self.manager.data.settings.auto_clipboard
             && self.last_clipboard.elapsed() >= Duration::from_millis(900)
@@ -583,6 +643,7 @@ pub fn run() -> Result<()> {
         next: 1,
         main_painted: false,
         incoming,
+        readers: Vec::new(),
         pending: incoming_link.into_iter().collect(),
         cancelled: Default::default(),
         tests,
@@ -598,4 +659,49 @@ pub fn run() -> Result<()> {
     let mut app = DESKTOP.with(|v| v.take()).unwrap();
     let _ = fs::remove_file(socket);
     app.manager.shutdown()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_after_sender_exit() {
+        let (mut client, socket) = UnixStream::pair().unwrap();
+        let data = "https://example.org/file.zip".to_owned();
+        client.write_all(data.as_bytes()).unwrap();
+        drop(client);
+        assert_eq!(
+            LinkReader::new(socket).receive().unwrap(),
+            Some(data.as_str())
+        );
+    }
+
+    #[test]
+    fn fragmented_utf8_request_never_blocks_the_ui() {
+        let (mut client, socket) = UnixStream::pair().unwrap();
+        let mut reader = LinkReader::new(socket);
+        assert_eq!(reader.receive().unwrap(), None);
+        client.write_all(&[0xc3]).unwrap();
+        assert_eq!(reader.receive().unwrap(), None);
+        client.write_all(&[0xa9]).unwrap();
+        drop(client);
+        assert_eq!(reader.receive().unwrap(), Some("é"));
+    }
+
+    #[test]
+    fn reject_oversized_request() {
+        let (mut client, socket) = UnixStream::pair().unwrap();
+        let mut reader = LinkReader::new(socket);
+        for _ in 0..30 {
+            client.write_all(&[b'x'; 1000]).unwrap();
+            assert_eq!(reader.receive().unwrap(), None);
+        }
+        client.write_all(b"x").unwrap();
+        drop(client);
+        assert_eq!(
+            reader.receive().unwrap_err().kind(),
+            std::io::ErrorKind::InvalidData
+        );
+    }
 }
