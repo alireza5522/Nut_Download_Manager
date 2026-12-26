@@ -323,5 +323,9 @@ fn compile_native(out: &std::path::Path, os: &str) {
         for flag in pkg("--libs").split_whitespace() {
             println!("cargo:rustc-link-arg-bin=nut={flag}");
         }
+        // Cargo appends our native objects after rustc's system libraries.
+        // Revisit libc's linker script for their dependencies, including the
+        // stack protector guard provided by the dynamic loader on glibc ARM64.
+        println!("cargo:rustc-link-arg-bin=nut=-lc");
     }
 }

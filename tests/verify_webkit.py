@@ -43,15 +43,29 @@ def run(site, browser):
         args = [app] if browser else [app, url]
         with subprocess.Popen(args, env=env, stdout=subprocess.PIPE, text=True) as proc:
             try:
+                print(f"Starting WebKit test (browser={browser})", flush=True)
+                # The preferences file is written before the native event loop starts.
+                # Give cold WebKit startup its own budget on the hosted runners.
+                deadline = time.monotonic() + 120
+                while not any(Path(home).rglob("ui-ready")):
+                    if proc.poll() is not None or time.monotonic() >= deadline:
+                        raise RuntimeError(f"WebKit did not become ready (exit={proc.poll()})")
+                    time.sleep(0.1)
                 if browser:
-                    for _ in range(150):
-                        if list(Path(home).rglob("browser-options.json")) or proc.poll() is not None:
-                            break
-                        time.sleep(0.1)
                     assert message(bridge, env, {"options": True})["chrome"] is True
                     assert message(bridge, env, {"url": url})["accepted"] is True
-                output, _ = proc.communicate(timeout=70)
-                print(output)
+                try:
+                    output, _ = proc.communicate(timeout=70)
+                except subprocess.TimeoutExpired as error:
+                    print("WebKit output before timeout:", error.output, flush=True)
+                    if sys.platform == "darwin" and proc.poll() is None:
+                        sample = subprocess.run(["/usr/bin/sample", str(proc.pid), "1", "-file",
+                                                 str(Path(home) / "trace.txt")], timeout=15)
+                        if sample.returncode == 0:
+                            trace = (Path(home) / "trace.txt").read_text(errors="replace")
+                            print("\n".join(trace.splitlines()[:55]), flush=True)
+                    raise
+                print(output, flush=True)
                 assert proc.returncode == 0 and 'NUT-SMOKE "PASS"' in output
             finally:
                 if proc.poll() is None:

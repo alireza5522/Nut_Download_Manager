@@ -104,6 +104,7 @@ struct Desktop {
     manager: Manager,
     screens: Vec<Screen>,
     next: WindowId,
+    main_painted: bool,
     incoming: UnixListener,
     pending: VecDeque<Value>,
     cancelled: config::Cancelled,
@@ -226,6 +227,14 @@ impl Desktop {
                 self.update(h, json!({"ok":"init"}));
             }
             "painted" => {
+                self.main_painted |= h == 1;
+                #[cfg(feature = "ui-test")]
+                if std::env::var_os("NUT_SMOKE").is_some() {
+                    eprintln!("WebKit painted {}", self.screens[i].params["kind"]);
+                    if h == 1 {
+                        fs::write(profile::root()?.join("ui-ready"), b"")?;
+                    }
+                }
                 let params = &self.screens[i].params;
                 if params["kind"] == "progress"
                     && matches!(params["start"].as_str(), Some("min" | "tray"))
@@ -370,6 +379,33 @@ impl Desktop {
         }
         Ok(())
     }
+    fn receive_links(&mut self) -> Result<()> {
+        // The socket can receive requests during AppKit startup. Keep them
+        // queued until WebKit has installed its handler and shown the main view.
+        for _ in 0..8 {
+            let Ok((stream, _)) = self.incoming.accept() else {
+                break;
+            };
+            // BSD sockets can inherit O_NONBLOCK from the listener.
+            stream.set_nonblocking(false)?;
+            stream.set_read_timeout(Some(Duration::from_millis(100)))?;
+            let mut raw = String::new();
+            if stream.take(30001).read_to_string(&mut raw).is_err() || raw.len() > 30000 {
+                continue;
+            }
+            if let Some(value) = draft(&raw)
+                && self.pending.len() < 100
+                && (value["browser"] != true || self.manager.data.settings.browser)
+            {
+                #[cfg(feature = "ui-test")]
+                eprintln!("Accepted desktop link");
+                self.pending.push_back(value)
+            }
+            action(1, "show");
+            self.update(1, Value::Null);
+        }
+        Ok(())
+    }
     fn pulse(&mut self) -> Result<()> {
         for (h, q) in EVENTS.with(|v| v.take()) {
             if let Err(e) = self.command(h, q) {
@@ -392,23 +428,8 @@ impl Desktop {
             return Ok(());
         }
         self.last_tick = Instant::now();
-        for _ in 0..8 {
-            let Ok((stream, _)) = self.incoming.accept() else {
-                break;
-            };
-            stream.set_read_timeout(Some(Duration::from_millis(100)))?;
-            let mut raw = String::new();
-            if stream.take(30001).read_to_string(&mut raw).is_err() || raw.len() > 30000 {
-                continue;
-            }
-            if let Some(value) = draft(&raw)
-                && self.pending.len() < 100
-                && (value["browser"] != true || self.manager.data.settings.browser)
-            {
-                self.pending.push_back(value)
-            }
-            action(1, "show");
-            self.update(1, Value::Null);
+        if self.main_painted {
+            self.receive_links()?;
         }
         if self.manager.data.settings.auto_clipboard
             && self.last_clipboard.elapsed() >= Duration::from_millis(900)
@@ -560,6 +581,7 @@ pub fn run() -> Result<()> {
         manager,
         screens: vec![main],
         next: 1,
+        main_painted: false,
         incoming,
         pending: incoming_link.into_iter().collect(),
         cancelled: Default::default(),
