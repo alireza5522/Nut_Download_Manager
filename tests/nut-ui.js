@@ -58,6 +58,22 @@ window.addEventListener("error", (e) => qaLog("ERROR " + e.message + " " + e.lin
   }
   switch (params.kind) {
     case "main":
+      if (completionProbe) {
+        for (const name of ["first.zip", "second.zip"]) {
+          send("add", { urls: base + name, folder: lib.settings.folder, later: false });
+          await qaUntil(() => lib.jobs.at(-1)?.name === name, name);
+          const id = lib.jobs.at(-1).id;
+          showDownload(job(id), true);
+          await step("started " + name);
+          await qaUntil(() => job(id).state === "finished", "finished " + name);
+          if (name === "first.zip") await step("completion");
+          await qaWait(600);
+          qaLog("closed " + name, { checkFinished: id });
+        }
+        qaLog("PASS");
+        send("quit");
+        return;
+      }
       if (idleProbe) {
         qaLog("idle");
         await qaWait(8000);
@@ -577,7 +593,28 @@ window.addEventListener("error", (e) => qaLog("ERROR " + e.message + " " + e.lin
       await qaSnap("file");
       document.querySelector("#fileForm .default").click();
       break;
+    case "complete": {
+      const file = job(params.id);
+      if (file.name !== "first.zip" || file.state !== "finished" ||
+          $("completePath").value !== joinFile(file.folder, file.name) ||
+          $("completeUrl").value !== file.url || !root.innerText.includes("32644 Bytes") ||
+          root.scrollWidth > innerWidth || root.scrollHeight > innerHeight)
+        throw Error("wrong completion window");
+      for (const action of ["openFile", "openWith", "reveal", "close"])
+        if (!root.querySelector('[data-do="' + action + '"]')) throw Error("missing " + action);
+      qaLog("finished window", { checkFinished: file.id });
+      await qaSnap("completion");
+      $("skipCompletion").click();
+      await qaUntil(() => lib.settings.display.options?.showComplete === false, "save preference");
+      qaLog("completion", { signal: true });
+      qaClick("close");
+      break;
+    }
     case "progress":
+      if (completionProbe) {
+        qaLog("started " + job(params.id).name, { signal: true });
+        break;
+      }
       await qaUntil(() => $("partRows")?.children.length >= 2 && job(params.id)?.rate > 0, "active segments");
       await qaSnap("progress");
       qaClick("tab:1");

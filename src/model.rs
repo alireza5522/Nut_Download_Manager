@@ -368,6 +368,24 @@ struct Worker {
     last_data: Instant,
     after: Option<State>,
 }
+pub enum CompletionSource {
+    Download(String),
+    Queue(String),
+}
+impl CompletionSource {
+    pub fn file<'a>(&self, jobs: &'a [Job]) -> Option<&'a Job> {
+        match self {
+            Self::Download(id) => jobs.iter().find(|job| job.id == *id),
+            Self::Queue(_) => None,
+        }
+    }
+    pub fn label(&self) -> &str {
+        match self {
+            Self::Download(id) | Self::Queue(id) => id,
+        }
+    }
+}
+
 pub struct Manager {
     pub data: Library,
     root: PathBuf,
@@ -378,7 +396,7 @@ pub struct Manager {
     closing: bool,
     pub reveals: Vec<PathBuf>,
     pub exit: bool,
-    pub completed: Vec<(String, crate::queue::Completion)>,
+    pub completed: Vec<(CompletionSource, crate::queue::Completion)>,
     pub warn_quota: bool,
 }
 
@@ -1182,7 +1200,10 @@ impl Manager {
                     }
                     crate::config::sound(&self.data.settings, 0);
                     j.tag = w.live.tag.lock().unwrap().clone();
-                    self.completed.push((j.id.clone(), j.completion.clone()));
+                    self.completed.push((
+                        CompletionSource::Download(j.id.clone()),
+                        j.completion.clone(),
+                    ));
                     if j.reveal {
                         self.reveals.push(path.clone());
                     }
@@ -1225,7 +1246,10 @@ impl Manager {
                     .any(|j| j.queue == id && matches!(j.state, Queued | Running))
             {
                 crate::config::sound(&self.data.settings, 3);
-                self.completed.push((q.name.clone(), q.completion.clone()));
+                self.completed.push((
+                    CompletionSource::Queue(q.name.clone()),
+                    q.completion.clone(),
+                ));
                 if q.reveal {
                     self.reveals.push(path);
                 }

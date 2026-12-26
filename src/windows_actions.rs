@@ -8,7 +8,11 @@ pub fn open(h: HWND, path: &Path, choose: bool) -> Result<()> {
                 pcszClass: PCWSTR::null(),
                 oaifInFlags: OAIF_EXEC,
             };
-            SHOpenWithDialog(Some(h), &item)?;
+            if let Err(e) = SHOpenWithDialog(Some(h), &item)
+                && e.code() != ERROR_CANCELLED.to_hresult()
+            {
+                return Err(e.into());
+            }
         } else {
             let status = ShellExecuteW(Some(h), w!("open"), &file, None, None, SW_SHOWNORMAL);
             ensure!(status.0 as isize > 32, "Windows could not open this file");
@@ -129,11 +133,12 @@ fn after(h: HWND, label: &str, c: queue::Completion, fa: bool) -> Result<()> {
 
 pub fn finish(h: HWND, m: &mut Manager) {
     let fa = m.data.settings.lang == "fa";
-    for (key, c) in std::mem::take(&mut m.completed) {
+    for (source, c) in std::mem::take(&mut m.completed) {
         if cfg!(feature = "ui-test") {
             continue;
         }
-        if let Some(j) = m.data.jobs.iter().find(|j| j.id == key) {
+        let job = source.file(&m.data.jobs);
+        if let Some(j) = job {
             let config = &m.data.settings.display["options"]["virus"];
             if let Some(exe) = config["path"].as_str().filter(|v| !v.is_empty()) {
                 let path = j.folder.join(&j.name);
@@ -158,24 +163,6 @@ pub fn finish(h: HWND, m: &mut Manager) {
             }
         }
         if c.dialog {
-            if let Some(j) = m.data.jobs.iter().find(|j| j.id == key) {
-                let path = j.folder.join(&j.name);
-                let msg = if fa {
-                    "دانلود تمام شد. پوشهٔ فایل باز شود؟"
-                } else {
-                    "Download complete. Show the file in its folder?"
-                };
-                std::thread::spawn(move || {
-                    if confirm(&format!("{}\n\n{msg}", path.display())) {
-                        unsafe {
-                            if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() {
-                                let _ = reveal(&path, true);
-                                CoUninitialize();
-                            }
-                        }
-                    }
-                });
-            }
             continue;
         }
         if c.exit
@@ -187,12 +174,7 @@ pub fn finish(h: HWND, m: &mut Manager) {
         {
             m.exit = true;
         }
-        let label = m
-            .data
-            .jobs
-            .iter()
-            .find(|j| j.id == key)
-            .map_or(key.as_str(), |j| j.name.as_str());
+        let label = job.map_or(source.label(), |j| j.name.as_str());
         if let Err(e) = after(h, label, c, fa) {
             unsafe {
                 MessageBoxW(

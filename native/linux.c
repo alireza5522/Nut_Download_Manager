@@ -107,6 +107,7 @@ void nut_window(uint32_t id,uint32_t parent,const char *kind,const char *title,i
     g_hash_table_insert(windows,key,win);
     gtk_window_set_title(win,title);
     gtk_window_set_default_size(win,w,h);
+    if (!strcmp(kind,"complete")) gtk_window_set_resizable(win,FALSE);
     if (parent) {
         gtk_window_set_transient_for(win,lookup(parent));
         gtk_window_set_modal(win,TRUE);
@@ -203,7 +204,23 @@ char *nut_dialog(uint32_t id,const char *kind,const char *value) {
     }
     GtkWidget *widget;
     char *result=NULL;
-    if (!strcmp(kind,"confirm") || !strcmp(kind,"alert")) {
+    if (!strcmp(kind,"openWith")) {
+        GFile *file=g_file_new_for_path(value);
+        widget=gtk_app_chooser_dialog_new(owner,GTK_DIALOG_MODAL,file);
+        if (gtk_dialog_run(GTK_DIALOG(widget))==GTK_RESPONSE_OK) {
+            GAppInfo *app=gtk_app_chooser_get_app_info(GTK_APP_CHOOSER(widget));
+            if (app) {
+                GList files={file,NULL,NULL};
+                GError *error=NULL;
+                if (!g_app_info_launch(app,&files,NULL,&error)) {
+                    result=strdup(error ? error->message : "Unable to open the file");
+                    g_clear_error(&error);
+                }
+                g_object_unref(app);
+            }
+        }
+        g_object_unref(file);
+    } else if (!strcmp(kind,"confirm") || !strcmp(kind,"alert")) {
         gboolean ask=!strcmp(kind,"confirm");
         widget=gtk_message_dialog_new(owner,GTK_DIALOG_MODAL,ask?GTK_MESSAGE_QUESTION:GTK_MESSAGE_ERROR,
                                       ask?GTK_BUTTONS_YES_NO:GTK_BUTTONS_OK,"%s",value);

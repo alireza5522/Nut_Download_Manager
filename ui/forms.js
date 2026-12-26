@@ -214,6 +214,64 @@ function progressUpdate() {
   );
 }
 
+function completionForm() {
+  const j = job(params.id);
+  if (!j || j.state !== "finished") return closeForm();
+  page = "complete";
+  const path = joinFile(j.folder, j.name);
+  const title = tr("Download complete", "پایان دانلود");
+  const unit = Math.min(units.length - 1, Math.floor(Math.log2(Math.max(1, j.done)) / 10));
+  const size = unit ? (Math.floor(j.done * 100 / 1024 ** unit) / 100).toFixed(2) + "  " + units[unit] : bytes(j.done);
+  const exact = j.done >= 1024 ? ` (${j.done} ${tr("Bytes", "بایت")})` : "";
+  const copy = tr("Copy the file path", "کپی مسیر فایل");
+  root.innerHTML = `<section class="completePane">
+    <div class="completeSummary">
+      <svg width="40" height="42" viewBox="0 0 40 42" aria-hidden="true">
+        <defs>
+          <linearGradient id="folderGold" x2="0.2" y2="1">
+            <stop stop-color="#fffdd5"/><stop offset=".35" stop-color="#ffeb8a"/><stop offset="1" stop-color="#ffb732"/>
+          </linearGradient>
+          <linearGradient id="sheetBlue" x2=".8" y2="1">
+            <stop stop-color="#59a9ff"/><stop offset=".25" stop-color="#fff"/><stop offset="1" stop-color="#85c7ff"/>
+          </linearGradient>
+        </defs>
+        <path d="M3 14 5 10 13 9 16 11 31 9 32 32 5 38Z" fill="url(#folderGold)" stroke="#c28c2e"/>
+        <path d="M6 17 19 1 24 1 36 15 21 32Z" fill="url(#sheetBlue)" stroke="#75a6db"/>
+        <path d="m19 2 4 4 2-4" fill="#2277c7"/><path d="m9 17 10 9 14-10" fill="none" stroke="#548ad0"/>
+        <path d="M4 38 6 24 10 21 17 22 21 19 36 16 31 31 29 33Z" fill="url(#folderGold)" stroke="#d3a43e"/>
+        <path d="M6 35 8 25 10 23 17 24 22 21 34 18" fill="none" stroke="white" opacity=".8"/>
+      </svg>
+      <div><div>${esc(title)}</div><div dir="auto">${esc(tr("Downloaded", "دانلود شده"))} ${esc(size + exact)}</div></div>
+    </div>
+    <label>${esc(tr("Address", "آدرس"))}${input("completeUrl", j.url, "readonly dir=ltr spellcheck=false")}</label>
+    <label>${esc(tr("The file saved as", "فایل ذخیره شده در"))}${input("completePath", path, "readonly dir=ltr spellcheck=false")}</label>
+    <div class="completeActions">
+      ${btn("openFile", tr("Open", "باز کردن"))}
+      ${btn("openWith", tr("Open with...", "باز کردن با…"))}
+      ${btn("reveal", tr("Open folder", "باز کردن پوشه"))}
+      ${btn("close", tr("Close", "بستن"))}
+    </div>
+    <div class="completeFooter">
+      ${tick("skipCompletion", tr("Don't show this dialog again", "این پنجره دیگر نمایش داده نشود"), lib.settings.display.options?.showComplete === false)}
+      <button type="button" class="pathHandle" id="pathHandle" title="${esc(copy)}" aria-label="${esc(copy)}" draggable="true">
+        <svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true">
+          <path d="m9 17-6-5q-1-2 1-2l3 1-5-7q0-2 2-1l4 4-2-5q1-2 2 0l3 5-1-5q2-1 2 1l2 5 1-3q1-1 1 1v6l-3 4z" fill="#fff" stroke="#222"/>
+          <path d="M14 9 19 4v3h3V4l4 5-4 5v-3h-3v3z" fill="#ff9400" stroke="#b86000" stroke-width=".6"/>
+        </svg>
+      </button>
+    </div></section>`;
+  $("completeUrl").title = j.url;
+  $("completePath").title = path;
+  $("skipCompletion").onchange = () => send("showCompletion", { enabled: !checked("skipCompletion") });
+  $("pathHandle").onclick = () => send("copyText", { text: path });
+  $("pathHandle").ondragstart = (e) => {
+    e.dataTransfer.effectAllowed = "copy";
+    e.dataTransfer.setData("text/plain", path);
+    const file = path.replaceAll("\\", "/").split("/").map(encodeURIComponent).join("/");
+    e.dataTransfer.setData("text/uri-list", "file://" + (windowsHost ? "/" : "") + file.replace(/^([a-z])%3A\//i, "$1:/"));
+  };
+}
+
 function formAction(op) {
   const [key, arg] = op.split(":");
   const j = job(params.id);
@@ -306,8 +364,10 @@ function formAction(op) {
       if (["running", "queued"].includes(j.state)) send("pause", { ids: [j.id] });
       closeForm();
       break;
+    case "openFile":
+    case "openWith":
     case "reveal":
-      send("reveal", { id: j.id });
+      if (j) send(key, { id: j.id });
       break;
     case "hideTab":
       setPane(0);
@@ -359,6 +419,11 @@ function formMessage(reply) {
       scheduleForm();
     }
     if (params.kind === "progress") progressForm();
+    if (params.kind === "complete") completionForm();
+  }
+  if (page === "complete") {
+    if (reply?.ok === "openFile" || reply?.ok === "reveal") return closeForm();
+    if (reply?.error && $("skipCompletion")) $("skipCompletion").checked = lib.settings.display.options?.showComplete === false;
   }
   if (page === "network") networkUpdate(reply);
   if (reply?.ok === "networkSave" && ["file", "batch"].includes(page)) {

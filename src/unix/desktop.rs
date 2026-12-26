@@ -118,6 +118,16 @@ struct Desktop {
 impl Desktop {
     fn present(&mut self, parent: WindowId, q: Value) -> Result<()> {
         let kind = q["kind"].as_str().context("Window")?;
+        if kind == "progress"
+            && !self
+                .manager
+                .data
+                .jobs
+                .iter()
+                .any(|j| j.id == q["id"] && j.state != State::Finished)
+        {
+            return Ok(());
+        }
         if let Some(s) = self.screens.iter().skip(1).find(|s| {
             s.params["kind"] == kind
                 && s.params["id"] == q["id"]
@@ -126,7 +136,7 @@ impl Desktop {
             action(s.h, "show");
         } else {
             self.next += 1;
-            let modal = !matches!(kind, "drop" | "progress");
+            let modal = !matches!(kind, "drop" | "progress" | "complete");
             self.screens
                 .push(Screen::new(self.next, if modal { parent } else { 0 }, q)?);
         }
@@ -180,7 +190,7 @@ impl Desktop {
             } else {
                 None
             };
-            let jobs = if s.params["kind"] == "progress" {
+            let jobs = if matches!(s.params["kind"].as_str(), Some("progress" | "complete")) {
                 d.jobs
                     .iter()
                     .find(|j| s.params["id"] == j.id)
@@ -416,9 +426,24 @@ impl Desktop {
             }
         }
         let changed = self.manager.tick()?;
-        if self.manager.data.settings.display["beep"] == true && !self.manager.completed.is_empty()
-        {
+        let finished = completion_windows(&self.manager);
+        if !finished.is_empty() && self.manager.data.settings.display["beep"] == true {
             action(1, "beep");
+        }
+        for (id, dialog) in finished {
+            if let Some(i) = self
+                .screens
+                .iter()
+                .position(|s| s.params["kind"] == "progress" && s.params["id"] == id)
+            {
+                let old = self.screens.remove(i);
+                action(old.h, "close");
+            }
+            if let Some(params) = dialog
+                && let Err(e) = self.present(1, params)
+            {
+                alert(&format!("{e:#}"));
+            }
         }
         if let Err(e) = finish(&mut self.manager) {
             alert(&format!("{e:#}"));

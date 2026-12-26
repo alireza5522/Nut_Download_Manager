@@ -111,14 +111,8 @@ function commit(destinations, later, queueConfirmed = false, choice = "") {
     }
     if (action === "resume") {
       if (existing.state === "finished") {
-        ask(
-          t("complete"),
-          tr("Show the completed file in its folder?", "فایل دانلودشده در پوشه نمایش داده شود؟"),
-          () => {
-            send("reveal", { id: existing.id });
-            closeForm();
-          },
-        );
+        showDownload(existing);
+        closeForm();
         return;
       }
       if (existing.state !== "running") send("resume", { ids: [existing.id] });

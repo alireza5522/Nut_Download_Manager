@@ -64,7 +64,7 @@ def main():
           "SHA-256 list differs from the archives")
     with ZipFile(OUT / f"{PREFIX}Windows-{ARCH}.zip") as app:
         check(app.testzip() is None, "Damaged Windows ZIP")
-        files = {"LICENSE", "README.md", "THIRD_PARTY_NOTICES.txt", "docs/progress.png",
+        files = {"LICENSE", "README.md", "THIRD_PARTY_NOTICES.txt", "docs/progress.png", "docs/completion.png",
                  "docs/RELEASING.md", "browser/README.md", "browser/Connect-Nut.cmd",
                  "browser/connect.ps1"}
         for file in files:

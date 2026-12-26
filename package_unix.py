@@ -39,7 +39,7 @@ def stage(base, binary, mac, repository):
     for name in ("nut", "nut-bridge"):
         shutil.copy2(binary / name, app / name)
         (app / name).chmod(0o755)
-    for name in ("LICENSE", "THIRD_PARTY_NOTICES.txt", "README.md", "docs/progress.png",
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.txt", "README.md", "docs/progress.png", "docs/completion.png",
                  "docs/RELEASING.md", "browser/README.md", "browser/connect.py"):
         (base / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, base / name)

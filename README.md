@@ -62,6 +62,14 @@ Nut may contact the server to check a file's name, size and availability before 
 
 Closing the main window leaves Nut running. Restore it from the notification area on Windows, the menu bar or Dock on macOS, or the tray on supported Linux desktops. Without a tray, the Linux window minimizes. Use **Tasks → Exit** to quit.
 
+### When a download finishes
+
+For a single download started immediately, the progress window closes and **Download complete** shows the final size, source URL and actual saved path. **Open** uses your default app. **Open with...** opens the Windows app chooser, a GTK application chooser on Linux or a macOS application picker. **Open folder** shows the saved file in your file manager. **Close** dismisses the window. The small hand button copies the path or lets you drag the path to another application.
+
+![Download complete window for a local test file](docs/completion.png)
+
+Choose **Don't show this dialog again** to change the default for new downloads. Re-enable it under **Options → Downloads → Show download complete dialog**. The completion options for individual transfers and queues still apply. Select a finished download and press **Enter** to reopen its details.
+
 ## Connect a browser
 
 This is optional. The extensions send links through a per-user native messaging host. **Both extensions require the desktop application.** Installing one from a standalone ZIP still requires the bridge from a desktop bundle.
@@ -197,6 +205,9 @@ cargo test --locked --release
 node tests/browser.cjs
 cargo build --locked --release --features ui-test --bin nut
 python tests/verify_ui.py .\target\release\nut.exe
+$env:NUT_TEST_COMPLETION = '1'
+python tests/verify_ui.py .\target\release\nut.exe
+$env:NUT_TEST_COMPLETION = $null
 ```
 
 To measure idle memory on Windows, install the optional Python package `psutil` and run `python tests/profile_windows.py .\target\release\nut.exe` against the UI test build. The script samples private resident memory for Nut and its WebView2 children with the main window visible and minimized to the tray. Use the same runtime and a fresh profile when comparing builds.

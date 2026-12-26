@@ -147,6 +147,14 @@ fn execute(m: &mut Manager, h: WindowId, q: &Value) -> Result<Value> {
             reply["id"] = json!(id);
         }
         "updateFile" => m.update_file(q)?,
+        "showCompletion" => {
+            let enabled = q["enabled"]
+                .as_bool()
+                .context("Missing completion preference")?;
+            let mut settings = m.data.settings.clone();
+            settings.display["options"]["showComplete"] = json!(enabled);
+            m.settings(settings)?;
+        }
         "typeName" | "openFile" | "openWith" => {
             let j = m
                 .data
@@ -431,6 +439,26 @@ fn ef2_referers(text: &str) -> Value {
     map
 }
 
+// Completion events are consumed once per successful file. Queue actions and
+// restored history must never create a second window for the same transfer.
+fn completion_windows(m: &Manager) -> Vec<(String, Option<Value>)> {
+    let lang = m.data.settings.lang.as_str();
+    m.completed
+        .iter()
+        .filter_map(|(source, action)| {
+            let job = source.file(&m.data.jobs)?;
+            let dialog = action.dialog.then(|| {
+                let title = if lang == "fa" {
+                    "پایان دانلود"
+                } else {
+                    locale::label(lang, "Download complete")
+                };
+                json!({"kind":"complete","title":title,"id":job.id})
+            });
+            Some((job.id.clone(), dialog))
+        })
+        .collect()
+}
 fn dimensions(kind: &str) -> Result<(i32, i32)> {
     Ok(match kind {
         "guide" => (958, 660),
@@ -454,6 +482,7 @@ fn dimensions(kind: &str) -> Result<(i32, i32)> {
         "optExtra" => (420, 230),
         "schedule" => (820, 570),
         "progress" => (714, 537),
+        "complete" => (530, 265),
         "network" => (774, 526),
         "add" => (640, 114),
         "spare" => (554, 350),

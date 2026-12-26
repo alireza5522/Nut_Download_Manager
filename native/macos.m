@@ -148,6 +148,7 @@ void nut_window(uint32_t ident,uint32_t parent,const char *kind,const char *titl
         BOOL drop=!strcmp(kind,"drop");
         NSWindowStyleMask style=(drop || !strcmp(kind,"progress")) ? NSWindowStyleMaskBorderless :
             NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable;
+        if (!strcmp(kind,"complete")) style &= ~NSWindowStyleMaskResizable;
         NSRect rect=NSMakeRect(0,0,w,h);
         NSWindow *win=[[NutWindow alloc] initWithContentRect:rect styleMask:style backing:NSBackingStoreBuffered defer:NO];
         win.identifier=[@(ident) stringValue];
@@ -236,6 +237,18 @@ char *nut_dialog(uint32_t ident,const char *kind,const char *value) {
             if (!strcmp(kind,"confirm")) [alert addButtonWithTitle:@"Cancel"];
             [alert addButtonWithTitle:@"OK"];
             return [alert runModal]==NSAlertSecondButtonReturn?strdup("yes"):NULL;
+        }
+        if (!strcmp(kind,"openWith")) {
+            NSOpenPanel *panel=NSOpenPanel.openPanel;
+            panel.title=@"Open With";
+            panel.message=text.lastPathComponent;
+            panel.directoryURL=[NSURL fileURLWithPath:@"/Applications" isDirectory:YES];
+            panel.allowedFileTypes=@[@"app"];
+            panel.allowsOtherFileTypes=NO;
+            panel.canChooseDirectories=NO;
+            panel.treatsFilePackagesAsDirectories=NO;
+            panel.allowsMultipleSelection=NO;
+            return [panel runModal]==NSModalResponseOK ? copyString(panel.URL.path) : NULL;
         }
         if (!strcmp(kind,"font")) {
             NSFontManager *manager=NSFontManager.sharedFontManager;

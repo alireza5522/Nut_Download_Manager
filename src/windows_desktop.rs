@@ -566,9 +566,10 @@ fn attach(
             std::borrow::Cow::Owned(html.replace(
                 "</body>",
                 &format!(
-                    "<script>const qaPort={port},trayOnly={},idleProbe={};{}</script></body>",
+                    "<script>const qaPort={port},trayOnly={},idleProbe={},completionProbe={};{}</script></body>",
                     std::env::var_os("NUT_TEST_TRAY").is_some(),
                     std::env::var_os("NUT_TEST_IDLE").is_some(),
+                    std::env::var_os("NUT_TEST_COMPLETION").is_some(),
                     include_str!("../tests/nut-ui.js")
                 ),
             ))
@@ -805,6 +806,8 @@ fn size_popup(h: HWND, owner: HWND, width: i32, height: i32, title: &str) -> Res
 fn dialog_style(kind: &str) -> WINDOW_STYLE {
     if kind == "drop" {
         WS_POPUP
+    } else if kind == "complete" {
+        WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
     } else if kind == "progress" {
         WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU
     } else if matches!(kind, "batch" | "pattern" | "guide" | "donate") {
@@ -825,7 +828,7 @@ fn popup(
     let (w, h) = dimensions(kind)?;
     unsafe {
         let module = HINSTANCE(GetModuleHandleW(None)?.0);
-        let modal = !matches!(kind, "progress" | "drop" | "spare");
+        let modal = !matches!(kind, "progress" | "complete" | "drop" | "spare");
         let parent = if modal { from } else { main };
         let style = dialog_style(kind);
         let child = CreateWindowExW(
@@ -841,7 +844,7 @@ fn popup(
             0,
             w,
             h,
-            (!matches!(kind, "drop" | "progress")).then_some(parent),
+            (!matches!(kind, "drop" | "progress" | "complete")).then_some(parent),
             None,
             Some(module),
             None,
@@ -1282,6 +1285,11 @@ fn desktop(h: HWND, m: &mut Manager, root: PathBuf, from_browser: bool) -> Resul
                             );
                             writeln!(log, "RESTORED")?;
                         }
+                        if let Some(id) = q["checkFinished"].as_str() {
+                            ensure!(!screens.iter().any(|s| s.params["kind"] == "progress" && s.params["id"] == id),
+                                "The old progress window is still open");
+                            writeln!(log, "PROGRESS CLOSED")?;
+                        }
                         if q["shrink"] == true {
                             SetWindowPos(h, None, 0, 0, 900, 520, SWP_NOMOVE | SWP_NOZORDER)?;
                         }
@@ -1452,6 +1460,15 @@ fn desktop(h: HWND, m: &mut Manager, root: PathBuf, from_browser: bool) -> Resul
                     }
                     "window" if !IsWindowEnabled(from).as_bool() => continue,
                     "window" => {
+                        if q["kind"] == "progress"
+                            && !m
+                                .data
+                                .jobs
+                                .iter()
+                                .any(|j| j.id == q["id"] && j.state != State::Finished)
+                        {
+                            continue;
+                        }
                         if let Some(s) = screens.iter().skip(1).find(|s| {
                             s.params["kind"] == q["kind"]
                                 && s.params["id"] == q["id"]
@@ -1464,7 +1481,7 @@ fn desktop(h: HWND, m: &mut Manager, root: PathBuf, from_browser: bool) -> Resul
                         } else {
                             let kind = q["kind"].as_str().unwrap_or("");
                             let reuse = from == h
-                                && !matches!(kind, "drop" | "progress")
+                                && !matches!(kind, "drop" | "progress" | "complete")
                                 && dimensions(kind).is_ok();
                             if reuse
                                 && let Some(spare) =
@@ -1619,16 +1636,6 @@ fn desktop(h: HWND, m: &mut Manager, root: PathBuf, from_browser: bool) -> Resul
                     loading = false;
                     reply = page.unwrap_or_else(|e| json!({"error":format!("{e:#}")}));
                 }
-                let beep = m.data.settings.display["beep"] == true;
-                let done_before = if beep {
-                    m.data
-                        .jobs
-                        .iter()
-                        .filter(|j| j.state == State::Finished)
-                        .count()
-                } else {
-                    0
-                };
                 match m.tick() {
                     Ok(false)
                         if !restored && reply.is_null() && DRAFTS.lock().unwrap().is_empty() =>
@@ -1638,15 +1645,32 @@ fn desktop(h: HWND, m: &mut Manager, root: PathBuf, from_browser: bool) -> Resul
                     Ok(_) => {}
                     Err(e) => reply = json!({"error":format!("{e:#}")}),
                 }
-                if beep
-                    && m.data
-                        .jobs
-                        .iter()
-                        .filter(|j| j.state == State::Finished)
-                        .count()
-                        > done_before
+            }
+            let finished = completion_windows(m);
+            if !finished.is_empty() && m.data.settings.display["beep"] == true {
+                windows_sys::Win32::System::Diagnostics::Debug::MessageBeep(0x40);
+            }
+            for (id, dialog) in finished {
+                if let Some(old) = screens
+                    .iter()
+                    .find(|s| s.params["kind"] == "progress" && s.params["id"] == id)
+                    .map(|s| s.h)
                 {
-                    windows_sys::Win32::System::Diagnostics::Debug::MessageBeep(0x40);
+                    files_tray.forget(old);
+                    dismiss(&mut screens, old);
+                }
+                if let Some(params) = dialog {
+                    if let Some(s) = screens
+                        .iter()
+                        .find(|s| s.params["kind"] == "complete" && s.params["id"] == id)
+                    {
+                        let _ = ShowWindow(s.h, SW_RESTORE);
+                    } else {
+                        match popup(h, h, &params, &env, &tx, dark) {
+                            Ok(s) => screens.push(s),
+                            Err(e) => reply = json!({"error":format!("{e:#}")}),
+                        }
+                    }
                 }
             }
             actions::finish(h, m);
@@ -1719,7 +1743,7 @@ fn desktop(h: HWND, m: &mut Manager, root: PathBuf, from_browser: bool) -> Resul
                 }
                 // Serialize directly from borrowed data, without cloning the
                 // dictionary, library or intermediate JSON strings for each update.
-                let jobs = if s.params["kind"] == "progress" {
+                let jobs = if matches!(s.params["kind"].as_str(), Some("progress" | "complete")) {
                     m.data
                         .jobs
                         .iter()

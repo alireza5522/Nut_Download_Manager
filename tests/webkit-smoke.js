@@ -11,8 +11,11 @@
       return;
     }
     if (!started) return;
-    if (params.kind === "main" && $("rows") && lib.jobs.some(j => j.state === "finished")) {
+    if (params.kind === "complete") {
       clearInterval(timer);
+      if (job(params.id)?.state !== "finished" || !$("completePath")?.value.endsWith("/sample.zip") ||
+          !$("completeUrl")?.value.startsWith("http://127.0.0.1:") || !document.querySelector('[data-do="openWith"]'))
+        return fail("Invalid completion window");
       send("smoke", {result: "PASS"});
     }
     if (params.kind !== "add") return;

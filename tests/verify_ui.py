@@ -1,5 +1,6 @@
 """Run with the path to a --features ui-test build. Uses only synthetic loopback downloads."""
 import os
+import json
 import re
 import sys
 import subprocess
@@ -12,7 +13,8 @@ class Site(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def do_GET(self):
         if self.path=="/episode00.zip":self.send_error(404);return
-        size=16*1024*1024
+        completion = self.path in ("/first.zip", "/second.zip")
+        size = 32644 if completion else 16*1024*1024
         header=self.headers.get("Range","")
         match=re.fullmatch(r"bytes=(\d+)-(\d+)",header)
         start,end=map(int,match.groups()) if match else (0,size-1)
@@ -27,7 +29,7 @@ class Site(BaseHTTPRequestHandler):
                 n=min(8192,end-start+1)
                 self.wfile.write(bytes(n))
                 start+=n
-                time.sleep(.045)
+                time.sleep(.5 if completion else .045)
         except OSError:pass
 
 with ThreadingHTTPServer(("127.0.0.1",0),Site) as server:
@@ -45,5 +47,12 @@ with ThreadingHTTPServer(("127.0.0.1",0),Site) as server:
         log=(path/"verify.log").read_text(encoding="utf-8")
         print(log)
         assert 'enabled=true "PASS"' in log and "ERROR" not in log and "FAIL" not in log
-        assert "tray=true hidden=true" in log and "RESTORED" in log and "TRAY EXIT" in log
-        if 'NUT_TEST_TRAY' not in os.environ: assert '"settings" enabled=false' in log and '"add" enabled=false' in log
+        if 'NUT_TEST_COMPLETION' in os.environ:
+            assert log.count('PROGRESS CLOSED') == 3 and log.count('"complete" rendering') == 1
+            db = json.loads((path / "downloads.json").read_bytes())
+            assert db["settings"]["display"]["options"]["showComplete"] is False
+            assert len(db["jobs"]) == 2 and all(j["state"] == "finished" for j in db["jobs"])
+            assert [j["completion"]["dialog"] for j in db["jobs"]] == [True, False]
+        else:
+            assert "tray=true hidden=true" in log and "RESTORED" in log and "TRAY EXIT" in log
+            if 'NUT_TEST_TRAY' not in os.environ: assert '"settings" enabled=false' in log and '"add" enabled=false' in log

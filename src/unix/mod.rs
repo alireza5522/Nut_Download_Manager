@@ -138,11 +138,18 @@ pub fn reveal(path: &Path, select: bool) -> Result<()> {
 pub fn open(h: WindowId, path: &Path, choose: bool) -> Result<()> {
     ensure!(path.is_absolute() && path.is_file(), "File not found");
     if choose {
-        if let Some(app) = pick(h, "exe", "")? {
-            if cfg!(target_os = "macos") {
-                return launch(Command::new("/usr/bin/open").arg("-a").arg(app).arg(path));
-            }
-            launch(Command::new(app).arg(path))?;
+        let result = dialog(h, "openWith", path.to_str().context("Invalid path")?);
+        #[cfg(target_os = "linux")]
+        if let Some(error) = result.filter(|s| !s.is_empty()) {
+            anyhow::bail!("{error}");
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(app) = result {
+            ensure!(
+                Path::new(&app).is_absolute() && app.ends_with(".app"),
+                "Choose an application"
+            );
+            launch(Command::new("/usr/bin/open").arg("-a").arg(app).arg(path))?;
         }
         Ok(())
     } else {
@@ -232,12 +239,12 @@ pub fn password(blob: &Value) -> Result<String> {
 }
 
 fn finish(m: &mut Manager) -> Result<()> {
-    for (key, c) in std::mem::take(&mut m.completed) {
+    for (source, c) in std::mem::take(&mut m.completed) {
         if cfg!(feature = "ui-test") {
             continue;
         }
-        let job = m.data.jobs.iter().find(|j| j.id == key);
-        let label = job.map_or(key.as_str(), |j| j.name.as_str());
+        let job = source.file(&m.data.jobs);
+        let label = job.map_or(source.label(), |j| j.name.as_str());
         if let Some(j) = job {
             let path = j.folder.join(&j.name);
             let scanner = &m.data.settings.display["options"]["virus"];
@@ -260,9 +267,6 @@ fn finish(m: &mut Manager) -> Result<()> {
                     }
                     launch(&mut cmd)?;
                 }
-            }
-            if c.dialog && confirm(&format!("{label}\nDownload complete. Show in folder?")) {
-                reveal(&path, true)?;
             }
         }
         if c.dialog {

@@ -158,6 +158,40 @@ fn until(m: &mut Manager, cond: impl Fn(&Manager) -> bool) {
     }
 }
 #[test]
+fn completion_dialog_tracks_the_final_file_and_ignores_queue_events() {
+    let site = Site::start();
+    let mut m = site.open();
+    fs::write(site.root.join("plain.bin"), b"keep").unwrap();
+    site.add(&mut m, "plain.bin", false);
+    let id = m.data.jobs[0].id.clone();
+    // A user-defined queue can have the same name as a job ID.
+    m.data.queues[0].name = id.clone();
+    m.data.queues[0].completion.dialog = true;
+    until(&mut m, |m| m.data.jobs[0].state == Finished);
+    assert_eq!(m.data.jobs[0].name, "plain (1).bin");
+    let events = crate::completion_windows(&m);
+    assert_eq!(events.len(), 1);
+    let params = events[0].1.as_ref().unwrap();
+    assert_eq!(params["id"], id);
+    assert_eq!(params["kind"], "complete");
+    m.completed.clear();
+    m.tick().unwrap();
+    assert!(crate::completion_windows(&m).is_empty());
+    let mut settings = m.data.settings.clone();
+    settings.display["options"]["showComplete"] = serde_json::json!(false);
+    m.settings(settings).unwrap();
+    drop(m);
+    let mut m = site.open();
+    assert!(crate::completion_windows(&m).is_empty());
+    site.add(&mut m, "empty.bin", false);
+    until(&mut m, |m| m.data.jobs[1].state == Finished);
+    assert_eq!(
+        crate::completion_windows(&m),
+        vec![(m.data.jobs[1].id.clone(), None)]
+    );
+}
+
+#[test]
 fn fallback_queue_and_existing_file() {
     let s = Site::start();
     let mut m = s.open();

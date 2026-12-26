@@ -572,6 +572,10 @@ function sortBy(k) {
   mainView();
 }
 function showDownload(j, automatic = false) {
+  if (j?.state === "finished") {
+    if (!automatic) child("complete", tr("Download complete", "پایان دانلود"), { id: j.id });
+    return;
+  }
   if (j)
     child("progress", j.name, {
       id: j.id,

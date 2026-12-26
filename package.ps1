@@ -43,7 +43,7 @@ try {
     $null = New-Item -ItemType Directory -Path $browser,$docs,$out -Force
     Copy-Item -LiteralPath "$bin\nut.exe" -Destination "$app\Nut.exe"
     Copy-Item -LiteralPath "$bin\nut-bridge.exe",'LICENSE','README.md','THIRD_PARTY_NOTICES.txt' -Destination $app
-    Copy-Item -LiteralPath 'docs\progress.png','docs\RELEASING.md' -Destination $docs
+    Copy-Item -LiteralPath 'docs\progress.png','docs\completion.png','docs\RELEASING.md' -Destination $docs
     Copy-Item -LiteralPath 'browser\README.md','browser\Connect-Nut.cmd','browser\connect.ps1' -Destination $browser
     $settings = Get-Content -Raw -Encoding UTF8 -LiteralPath 'support.json' | ConvertFrom-Json
     if ($Repository) { $settings.github = $Repository }

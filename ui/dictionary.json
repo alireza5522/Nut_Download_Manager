@@ -1,5 +1,11 @@
 {
  "ar": {
+  "Download complete": "اكتمل التنزيل",
+  "The file saved as": "تم حفظ الملف باسم",
+  "Open with...": "فتح باستخدام...",
+  "Open folder": "فتح المجلد",
+  "Don't show this dialog again": "عدم إظهار هذه النافذة مجددًا",
+  "Bytes": "بايت",
   "Add URL": "إضافة رابط",
   "Resume": "استئناف",
   "Stop": "إيقاف",
@@ -409,6 +415,12 @@
   "Open setup instructions": "إرشادات الإعداد المفتوحة"
  },
  "bs": {
+  "Download complete": "Preuzimanje završeno",
+  "The file saved as": "Datoteka je sačuvana kao",
+  "Open with...": "Otvori pomoću...",
+  "Open folder": "Otvori mapu",
+  "Don't show this dialog again": "Ne prikazuj više ovaj prozor",
+  "Bytes": "bajtova",
   "Add URL": "Dodaj URL",
   "Resume": "Nastavi",
   "Stop": "Zaustavi",
@@ -821,6 +833,13 @@
   "Open setup instructions": "Uputni instrukcije za otvaranje"
  },
  "nl-BE": {
+  "Download complete": "Download voltooid",
+  "The file saved as": "Bestand opgeslagen als",
+  "Open with...": "Openen met...",
+  "Open folder": "Map openen",
+  "Don't show this dialog again": "Dit venster niet meer tonen",
+  "Bytes": "bytes",
+  "Open": "Openen",
   "Add URL": "URL toevoegen",
   "Resume": "Hervatten",
   "Stop": "Stoppen",
@@ -1223,6 +1242,12 @@
   "OK": "OK"
  },
  "bg": {
+  "Download complete": "Изтеглянето завърши",
+  "The file saved as": "Файлът е запазен като",
+  "Open with...": "Отвори с...",
+  "Open folder": "Отвори папката",
+  "Don't show this dialog again": "Без повторно показване на този прозорец",
+  "Bytes": "байта",
   "Add URL": "Добави URL",
   "Resume": "Продължи",
   "Stop": "Спри",
@@ -1633,6 +1658,12 @@
   "Stop ": "Спри "
  },
  "zh-Hans": {
+  "Download complete": "下载完成",
+  "The file saved as": "文件已保存为",
+  "Open with...": "打开方式...",
+  "Open folder": "打开文件夹",
+  "Don't show this dialog again": "不再显示此对话框",
+  "Bytes": "字节",
   "Add URL": "添加链接",
   "Resume": "继续",
   "Stop": "停止",
@@ -2009,6 +2040,12 @@
   "Open setup instructions": "开设设置说明"
  },
  "zh-Hant": {
+  "Download complete": "下載完成",
+  "The file saved as": "檔案已儲存為",
+  "Open with...": "開啟方式...",
+  "Open folder": "開啟資料夾",
+  "Don't show this dialog again": "不再顯示此對話方塊",
+  "Bytes": "位元組",
   "Add URL": "新增連結",
   "Resume": "繼續",
   "Stop": "停止",
@@ -2380,6 +2417,12 @@
   "Tip of the Day...": "每日提示…"
  },
  "cs": {
+  "Download complete": "Stahování dokončeno",
+  "The file saved as": "Soubor uložen jako",
+  "Open with...": "Otevřít v...",
+  "Open folder": "Otevřít složku",
+  "Don't show this dialog again": "Tento dialog již nezobrazovat",
+  "Bytes": "bajtů",
   "Add URL": "Přidat URL",
   "Resume": "Pokračovat",
   "Stop": "Zastavit",
@@ -2796,6 +2839,12 @@
   "Open setup instructions": "Poučení pro otevření nastavení"
  },
  "de": {
+  "Download complete": "Download abgeschlossen",
+  "The file saved as": "Datei gespeichert unter",
+  "Open with...": "Öffnen mit...",
+  "Open folder": "Ordner öffnen",
+  "Don't show this dialog again": "Diesen Dialog nicht mehr anzeigen",
+  "Bytes": "Bytes",
   "Add URL": "URL hinzufügen",
   "Resume": "Fortsetzen",
   "Stop": "Stopp",
@@ -3190,6 +3239,12 @@
   "OK": "OK"
  },
  "da": {
+  "Download complete": "Download fuldført",
+  "The file saved as": "Filen blev gemt som",
+  "Open with...": "Åbn med...",
+  "Open folder": "Åbn mappe",
+  "Don't show this dialog again": "Vis ikke denne dialog igen",
+  "Bytes": "byte",
   "Add URL": "Tilføj URL",
   "Resume": "Fortsæt",
   "Stop All": "Stop alle",
@@ -3590,6 +3645,12 @@
   "Start ": "Start "
  },
  "es": {
+  "Download complete": "Descarga completada",
+  "The file saved as": "Archivo guardado como",
+  "Open with...": "Abrir con...",
+  "Open folder": "Abrir carpeta",
+  "Don't show this dialog again": "No volver a mostrar este diálogo",
+  "Bytes": "bytes",
   "Add URL": "Añadir URL",
   "Resume": "Reanudar",
   "Stop": "Detener",
@@ -3997,6 +4058,12 @@
   "Stop ": "Detener "
  },
  "et": {
+  "Download complete": "Allalaadimine lõppes",
+  "The file saved as": "Fail salvestati nimega",
+  "Open with...": "Ava rakendusega...",
+  "Open folder": "Ava kaust",
+  "Don't show this dialog again": "Ära näita seda akent enam",
+  "Bytes": "baiti",
   "Add URL": "Lisa URL",
   "Resume": "Jätka",
   "Stop": "Peata",
@@ -4410,6 +4477,12 @@
   "Open setup instructions": "Avatud seadistamisjuhendid"
  },
  "fi": {
+  "Download complete": "Lataus valmis",
+  "The file saved as": "Tiedosto tallennettu nimellä",
+  "Open with...": "Avaa sovelluksella...",
+  "Open folder": "Avaa kansio",
+  "Don't show this dialog again": "Älä näytä tätä ikkunaa uudelleen",
+  "Bytes": "tavua",
   "Add URL": "Lisää URL",
   "Resume": "Jatka",
   "Stop": "Pysäytä",
@@ -4818,6 +4891,12 @@
   "Open setup instructions": "Avaa asennusohjeet"
  },
  "fr": {
+  "Download complete": "Téléchargement terminé",
+  "The file saved as": "Fichier enregistré sous",
+  "Open with...": "Ouvrir avec...",
+  "Open folder": "Ouvrir le dossier",
+  "Don't show this dialog again": "Ne plus afficher cette fenêtre",
+  "Bytes": "octets",
   "Add URL": "Ajouter une URL",
   "Resume": "Reprendre",
   "Stop": "Arrêter",
@@ -5216,6 +5295,12 @@
   "OK": "OK"
  },
  "ka": {
+  "Download complete": "ჩამოტვირთვა დასრულდა",
+  "The file saved as": "ფაილი შენახულია როგორც",
+  "Open with...": "გახსნა პროგრამით...",
+  "Open folder": "საქაღალდის გახსნა",
+  "Don't show this dialog again": "აღარ მაჩვენო ეს ფანჯარა",
+  "Bytes": "ბაიტი",
   "Add URL": "ბმულის დამატება",
   "Resume": "გაგრძელება",
   "Stop": "შეჩერება",
@@ -5627,6 +5712,12 @@
   "Open setup instructions": "გახსნა ინსტრუქციები"
  },
  "el": {
+  "Download complete": "Η λήψη ολοκληρώθηκε",
+  "The file saved as": "Το αρχείο αποθηκεύτηκε ως",
+  "Open with...": "Άνοιγμα με...",
+  "Open folder": "Άνοιγμα φακέλου",
+  "Don't show this dialog again": "Να μην εμφανιστεί ξανά αυτό το παράθυρο",
+  "Bytes": "byte",
   "Add URL": "Προσθήκη URL",
   "Resume": "Συνέχιση",
   "Stop": "Διακοπή",
@@ -6038,6 +6129,12 @@
   "Open setup instructions": "Επικεφαλής"
  },
  "hi": {
+  "Download complete": "डाउनलोड पूरा हुआ",
+  "The file saved as": "फ़ाइल यहाँ सहेजी गई",
+  "Open with...": "इससे खोलें...",
+  "Open folder": "फ़ोल्डर खोलें",
+  "Don't show this dialog again": "यह संवाद फिर न दिखाएँ",
+  "Bytes": "बाइट",
   "Add URL": "URL जोड़ें",
   "Resume": "जारी रखें",
   "Stop": "रोकें",
@@ -6439,6 +6536,12 @@
   "Open setup instructions": "सेटअप निर्देश खोलें"
  },
  "hu": {
+  "Download complete": "A letöltés befejeződött",
+  "The file saved as": "A fájl mentési helye",
+  "Open with...": "Társítás...",
+  "Open folder": "Mappa megnyitása",
+  "Don't show this dialog again": "Ne jelenjen meg többé ez az ablak",
+  "Bytes": "bájt",
   "Add URL": "URL hozzáadása",
   "Resume": "Folytatás",
   "Stop": "Leállítás",
@@ -6852,6 +6955,12 @@
   "OK": "OK"
  },
  "id": {
+  "Download complete": "Unduhan selesai",
+  "The file saved as": "Berkas disimpan sebagai",
+  "Open with...": "Buka dengan...",
+  "Open folder": "Buka folder",
+  "Don't show this dialog again": "Jangan tampilkan dialog ini lagi",
+  "Bytes": "bita",
   "Add URL": "Tambah URL",
   "Resume": "Lanjutkan",
   "Stop": "Hentikan",
@@ -7266,6 +7375,12 @@
   "Open setup instructions": "Buka instruksi setup"
  },
  "it": {
+  "Download complete": "Download completato",
+  "The file saved as": "File salvato come",
+  "Open with...": "Apri con...",
+  "Open folder": "Apri cartella",
+  "Don't show this dialog again": "Non mostrare più questa finestra",
+  "Bytes": "byte",
   "Add URL": "Aggiungi URL",
   "Resume": "Riprendi",
   "Stop": "Ferma",
@@ -7666,6 +7781,12 @@
   "Open setup instructions": "Instruzioni di impostazione aperta"
  },
  "he": {
+  "Download complete": "ההורדה הושלמה",
+  "The file saved as": "הקובץ נשמר בשם",
+  "Open with...": "פתיחה באמצעות...",
+  "Open folder": "פתיחת תיקייה",
+  "Don't show this dialog again": "לא להציג שוב חלון זה",
+  "Bytes": "בתים",
   "Add URL": "הוסף קישור",
   "Resume": "המשך",
   "Stop": "עצור",
@@ -8078,6 +8199,12 @@
   "Open setup instructions": "הוראות הפעלה פתוחה"
  },
  "ja": {
+  "Download complete": "ダウンロード完了",
+  "The file saved as": "ファイルの保存先",
+  "Open with...": "アプリを選択...",
+  "Open folder": "フォルダーを開く",
+  "Don't show this dialog again": "このダイアログを今後表示しない",
+  "Bytes": "バイト",
   "Add URL": "URLを追加",
   "Resume": "再開",
   "Stop": "停止",
@@ -8497,6 +8624,12 @@
   "Open setup instructions": "設定指示を開く"
  },
  "ko": {
+  "Download complete": "다운로드 완료",
+  "The file saved as": "파일 저장 위치",
+  "Open with...": "연결 프로그램...",
+  "Open folder": "폴더 열기",
+  "Don't show this dialog again": "이 대화 상자를 다시 표시하지 않기",
+  "Bytes": "바이트",
   "Add URL": "URL 추가",
   "Resume": "다시 시작",
   "Stop": "중지",
@@ -8914,6 +9047,12 @@
   "Open setup instructions": "설정 지침을 열"
  },
  "mn": {
+  "Download complete": "Татаж дууслаа",
+  "The file saved as": "Файлыг хадгалсан зам",
+  "Open with...": "Программаар нээх...",
+  "Open folder": "Хавтас нээх",
+  "Don't show this dialog again": "Энэ цонхыг дахин бүү харуул",
+  "Bytes": "байт",
   "Add URL": "URL нэмэх",
   "Resume": "Үргэлжлүүлэх",
   "Stop": "Зогсоох",
@@ -9314,6 +9453,12 @@
   "Stop ": "Зогсоох "
  },
  "ms": {
+  "Download complete": "Muat turun selesai",
+  "The file saved as": "Fail disimpan sebagai",
+  "Open with...": "Buka dengan...",
+  "Open folder": "Buka folder",
+  "Don't show this dialog again": "Jangan tunjuk dialog ini lagi",
+  "Bytes": "bait",
   "Add URL": "Tambah URL",
   "Resume": "Sambung",
   "Stop": "Henti",
@@ -9731,6 +9876,13 @@
   "Open setup instructions": "Arahan pembukaan"
  },
  "nl": {
+  "Download complete": "Download voltooid",
+  "The file saved as": "Bestand opgeslagen als",
+  "Open with...": "Openen met...",
+  "Open folder": "Map openen",
+  "Don't show this dialog again": "Dit venster niet meer tonen",
+  "Bytes": "bytes",
+  "Open": "Openen",
   "Add URL": "URL toevoegen",
   "Resume": "Hervatten",
   "Stop": "Stoppen",
@@ -10133,6 +10285,12 @@
   "OK": "OK"
  },
  "nb": {
+  "Download complete": "Nedlasting fullført",
+  "The file saved as": "Filen er lagret som",
+  "Open with...": "Åpne med...",
+  "Open folder": "Åpne mappe",
+  "Don't show this dialog again": "Ikke vis denne dialogen igjen",
+  "Bytes": "byte",
   "Add URL": "Legg til URL",
   "Resume": "Fortsett",
   "Stop": "Stopp",
@@ -10549,6 +10707,12 @@
   "Start ": "Start "
  },
  "pl": {
+  "Download complete": "Pobieranie zakończone",
+  "The file saved as": "Plik zapisano jako",
+  "Open with...": "Otwórz za pomocą...",
+  "Open folder": "Otwórz folder",
+  "Don't show this dialog again": "Nie pokazuj ponownie tego okna",
+  "Bytes": "bajtów",
   "Add URL": "Dodaj URL",
   "Resume": "Wznów",
   "Stop": "Zatrzymaj",
@@ -10955,6 +11119,12 @@
   "OK": "OK"
  },
  "pt": {
+  "Download complete": "Transferência concluída",
+  "The file saved as": "Ficheiro guardado como",
+  "Open with...": "Abrir com...",
+  "Open folder": "Abrir pasta",
+  "Don't show this dialog again": "Não voltar a mostrar esta janela",
+  "Bytes": "bytes",
   "Add URL": "Adicionar URL",
   "Resume": "Retomar",
   "Stop": "Parar",
@@ -11364,6 +11534,12 @@
   "OK": "OK"
  },
  "pt-BR": {
+  "Download complete": "Download concluído",
+  "The file saved as": "Arquivo salvo como",
+  "Open with...": "Abrir com...",
+  "Open folder": "Abrir pasta",
+  "Don't show this dialog again": "Não mostrar esta janela novamente",
+  "Bytes": "bytes",
   "Add URL": "Adicionar URL",
   "Resume": "Retomar",
   "Stop": "Parar",
@@ -11771,6 +11947,12 @@
   "OK": "OK"
  },
  "ro": {
+  "Download complete": "Descărcare finalizată",
+  "The file saved as": "Fișier salvat ca",
+  "Open with...": "Deschide cu...",
+  "Open folder": "Deschide folderul",
+  "Don't show this dialog again": "Nu mai afișa acest dialog",
+  "Bytes": "octeți",
   "Add URL": "Adaugă URL",
   "Resume": "Reia",
   "Stop": "Oprește",
@@ -12174,6 +12356,12 @@
   "Open setup instructions": "Instrucțiuni de deschidere"
  },
  "ru": {
+  "Download complete": "Загрузка завершена",
+  "The file saved as": "Файл сохранён как",
+  "Open with...": "Открыть с помощью...",
+  "Open folder": "Открыть папку",
+  "Don't show this dialog again": "Больше не показывать это окно",
+  "Bytes": "байт",
   "Add URL": "Добавить URL",
   "Resume": "Продолжить",
   "Stop": "Остановить",
@@ -12584,6 +12772,12 @@
   "Open setup instructions": "Открыть инструкции по установке"
  },
  "sk": {
+  "Download complete": "Sťahovanie dokončené",
+  "The file saved as": "Súbor uložený ako",
+  "Open with...": "Otvoriť v...",
+  "Open folder": "Otvoriť priečinok",
+  "Don't show this dialog again": "Toto okno už nezobrazovať",
+  "Bytes": "bajtov",
   "Add URL": "Pridať URL",
   "Resume": "Pokračovať",
   "Stop": "Zastaviť",
@@ -13002,6 +13196,12 @@
   "Open setup instructions": "Príručka otvorenia nastavenia"
  },
  "sr": {
+  "Download complete": "Преузимање је завршено",
+  "The file saved as": "Датотека је сачувана као",
+  "Open with...": "Отвори помоћу...",
+  "Open folder": "Отвори фасциклу",
+  "Don't show this dialog again": "Не приказуј поново овај прозор",
+  "Bytes": "бајтова",
   "Add URL": "Додај URL",
   "Resume": "Настави",
   "Stop": "Заустави",
@@ -13405,6 +13605,12 @@
   "Open setup instructions": "Упутства за отварање"
  },
  "sv": {
+  "Download complete": "Hämtningen är klar",
+  "The file saved as": "Filen sparades som",
+  "Open with...": "Öppna med...",
+  "Open folder": "Öppna mapp",
+  "Don't show this dialog again": "Visa inte den här dialogrutan igen",
+  "Bytes": "byte",
   "Add URL": "Lägg till URL",
   "Resume": "Återuppta",
   "Stop": "Stoppa",
@@ -13804,6 +14010,12 @@
   "OK": "OK"
  },
  "th": {
+  "Download complete": "ดาวน์โหลดเสร็จแล้ว",
+  "The file saved as": "บันทึกไฟล์เป็น",
+  "Open with...": "เปิดด้วย...",
+  "Open folder": "เปิดโฟลเดอร์",
+  "Don't show this dialog again": "ไม่ต้องแสดงกล่องโต้ตอบนี้อีก",
+  "Bytes": "ไบต์",
   "Add URL": "เพิ่ม URL",
   "Resume": "ทำต่อ",
   "Stop": "หยุด",
@@ -14228,6 +14440,12 @@
   "Open setup instructions": "คําแนะนําการเปิดการตั้ง"
  },
  "tr": {
+  "Download complete": "İndirme tamamlandı",
+  "The file saved as": "Dosyanın kaydedildiği yer",
+  "Open with...": "Birlikte aç...",
+  "Open folder": "Klasörü aç",
+  "Don't show this dialog again": "Bu pencereyi bir daha gösterme",
+  "Bytes": "bayt",
   "Add URL": "URL ekle",
   "Resume": "Sürdür",
   "Stop": "Durdur",
@@ -14641,6 +14859,12 @@
   "Open setup instructions": "Açık ayarlama talimatları"
  },
  "vi": {
+  "Download complete": "Đã tải xuống xong",
+  "The file saved as": "Tệp được lưu tại",
+  "Open with...": "Mở bằng...",
+  "Open folder": "Mở thư mục",
+  "Don't show this dialog again": "Không hiện lại hộp thoại này",
+  "Bytes": "byte",
   "Add URL": "Thêm URL",
   "Resume": "Tiếp tục",
   "Stop": "Dừng",
